@@ -4,8 +4,8 @@
     uv run python evals/run.py --misses   # and every prompt it got wrong
 
 Settings were chosen on "shop" only. "mobile" and "infra" are held out. The
-corpus was written by one model and the prompts by another that never saw the
-cues, so the cues cannot have been fitted to the prompts.
+data is synthetic. The prompts were generated separately from the corpus,
+without sight of the cues, so the cues cannot have been fitted to the prompts.
 """
 
 from __future__ import annotations

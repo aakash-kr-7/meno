@@ -1,6 +1,7 @@
 # MENO design
 
-Written before the build on 2026-12-25, then corrected against what running it showed. See "What the first build got wrong".
+Why MENO is built the way it is, and what was tried and dropped. Written before the 0.3 rebuild and corrected against what
+running it showed. "What the first build got wrong" near the end is the shortest way to see how it got here.
 
 ## The problem
 
@@ -15,7 +16,7 @@ claude-mem, Basic Memory, Beads and mem0 add more. Two gaps remain:
 An agent that recalls "we use Postgres" three weeks after the move to SQLite is worse off than one that recalls
 nothing, because it acts with confidence.
 
-## The heart: a memory is a claim with evidence
+## A memory is a claim with evidence
 
 A MENO memory can point at the lines of code it is about. MENO copies those lines into the memory. From then on
 the question "is this still true?" has a cheap, mechanical first answer: **are those lines still there?**
@@ -36,7 +37,8 @@ settle it: `confirm`, `remember(replaces=…)` and `retire`.
 
 ### Three moments where wrong memory is stopped
 
-- **When written.** If a new memory looks like it covers the same subject as a current one, MENO does not save it.
+- **When written.** If a new memory looks like it covers the same subject as a current one, or quotes some of the same
+  lines, MENO does not save it.
   It returns the older memory and asks: does this replace it, or is it separate? The agent must say which.
 - **When code changes.** After an agent edits a file, a hook checks the memories anchored there. If the edit removed
   the lines a memory rests on, the agent hears about it in that turn, while it still knows why it made the edit.
@@ -68,10 +70,10 @@ No IDs for tenant or user are asked of the model.
 `confirm` and `retire` do edit a file in place, so two branches that confirm the same memory can conflict. While a file is
 unreadable, what it replaced stays replaced, and every answer says that a file could not be read.
 
-## Overruling the brief: no SQLite
+## Why there is no database
 
-The brief suspected SQLite with hybrid keyword and vector search. This design keeps the single package and the
-no-daemon part, and drops the database. A project has tens to hundreds of memories, so reading the files on each
+The plan was SQLite with hybrid keyword and vector search. The single package without a daemon survived; the database
+did not. A project has tens to hundreds of memories, so reading the files on each
 call is cheap. An index would be one more thing that could be stale, locked, corrupt or need a rebuild, in a tool
 whose whole point is not being stale. See "Measured results" for whether vectors earned a place.
 
@@ -85,6 +87,32 @@ A relevance floor means weak matches return nothing. Every result states which w
 
 There are two floors. To interrupt an agent that did not ask, a match has to be strong. An agent that calls
 `meno_recall` gets weaker matches too, by title only and labelled as weak, because it can judge them.
+
+```mermaid
+flowchart LR
+    Q[A prompt or a question] --> W[Split into words, stem]
+    W --> S[Score every memory,<br>replaced ones too]
+    S --> F{Above the floor?}
+    F -- no --> N[Say nothing]
+    F -- yes --> H[Swap each replaced memory<br>for what replaced it]
+    H --> E[Look for its lines<br>in the working tree]
+    E -- still there --> A[Return it]
+    E -- gone --> C[Return it with<br>CHECK FIRST]
+```
+
+### Showing the ranking
+
+`meno view` and the playground rank in the browser, because typing a question and watching the scores move explains the
+floors better than a paragraph does. That needs the algorithm twice. `web/rank.js` is a copy of `search.py` and of the
+evidence check, and gets its word lists and weights from the Python, so there is nothing to keep in step by hand but the
+arithmetic. A test runs both on every evaluation prompt and compares ids, order and scores.
+
+The alternative was a small local server that calls the Python. It would have been one algorithm, and also a port, a
+process to stop, and the end of "nothing listens". The view is a file instead. What it says about the code is true for the
+moment it was made, and the page says so.
+
+Memories in a cloned repository are a stranger's text, so the page writes them as text and never as HTML, and its content
+policy refuses every script but its own.
 
 ## Reaching the agent without being asked
 
@@ -117,13 +145,14 @@ injected. The session index is the exception: it lists up to 20 titles whatever 
 
 | Alternative | Why not |
 | --- | --- |
-| Repair the existing stack (Postgres, Redis, FastAPI, PyTorch) | Every item on the known-broken list comes from having it |
+| Repair the existing stack (Postgres, Redis, FastAPI, PyTorch) | Most of what was broken in 0.2 came from having it |
 | SQLite as truth | Not reviewable, not mergeable, wrong on branches |
 | SQLite as cache over files | A second copy to invalidate, for no gain at this size |
 | Record every session and summarise it (claude-mem) | Captures more, but noise is the enemy here, and it costs a second model |
 | LLM extraction inside MENO | Needs an API key. The caller is already a better model with more context |
 | Git commit distance as the staleness signal | Misses uncommitted edits and breaks on squash and shallow clones |
 | Hash the whole file | Flags on any edit, so people learn to ignore it. Kept only as a fallback when no lines are given |
+| Put it all in `AGENTS.md` | Good for rules. It is read whole every session, holds no reasons, and nobody notices which line went stale |
 | Let the model declare staleness | It only knows about edits it saw |
 
 ## What this gives up
@@ -137,8 +166,8 @@ injected. The session index is the exception: it lists up to 20 titles whatever 
 
 ## Measured results
 
-Reproduce with `uv run python evals/run.py`. The corpus is 60 memories in three invented projects, written by one model.
-The 114 prompts were written by another that never saw the cues. Floors were tuned on "shop" (38 prompts); the
+Reproduce with `uv run python evals/run.py`. The corpus is 60 generated memories in three invented
+projects. The 114 prompts were generated separately, without sight of the cues. Floors were tuned on "shop" (38 prompts); the
 other two projects (76 prompts, 32 of them irrelevant) were held out.
 
 | Held out | Direct | Paraphrase | Task | All | Irrelevant prompt returns nothing |
@@ -150,10 +179,10 @@ other two projects (76 prompts, 32 of them irrelevant) were held out.
 Cues more than double what is found for rephrased questions. A new memory that silently reverses an old one is caught 75%
 of the time (12 cases), at the price of a needless question for 8% of unrelated ones (12 cases).
 
-Two harder cases for staying quiet, unasked: 95% when a whole source file is pasted as the prompt, and 99% for irrelevant
+Two harder cases for staying quiet, unasked: 94% when a whole source file is pasted as the prompt, and 99% for irrelevant
 prompts in projects of three memories.
 
-This is synthetic data, small, and written by models. It is good for comparing settings and catching regressions. It is
+This is synthetic data: small, generated, and not collected from real projects. It is good for comparing settings and catching regressions. It is
 not evidence of how MENO does on your project.
 
 **Vectors.** Measured before the review fixes below, which moved the first row to 73% and 84%. On the same data, each at the lowest floor that keeps at least 93% of irrelevant "shop" prompts quiet:
@@ -186,7 +215,7 @@ Watching a real Claude Code session changed the design:
 
 These were single sessions, not a measured rate. An agent can still ignore all of it.
 
-An adversarial review by a fresh agent then reproduced 15 faults. All are fixed, each with a test. The ones that say most
+A review that set out to break it then reproduced 15 faults. All are fixed, each with a test. The ones that say most
 about the design:
 
 - A merge conflict in a replacement's file brought the replaced decision back as current.
@@ -195,3 +224,15 @@ about the design:
 - `confirm` skipped the credential check that `remember` had. Every write now goes through one function.
 - Two agents writing at once both passed the same-subject check. Writes now take a lock.
 - Setup removed users' own hooks that merely mentioned `meno hook`.
+
+## What has been watched, and what has not
+
+Watched with the real tool: Claude Code 2.1.332 on Windows 11. Setup, saving and recalling without being told to, a flag
+raised by an edit, a decision replaced in the same turn, and a decision saved in one session answering a question in
+another. The MCP Inspector recalled what Claude Code stored, and Codex listed the server from the config that setup wrote.
+
+Not watched: Codex hooks, VS Code Copilot and Cursor. They follow the vendors' documentation and are tested against sample
+input only.
+
+The first hook after a large checkout can be much slower on Windows than the times above: 3.6 s once with 500 memories, and
+14 s once with 1000. Claude Code drops a hook after 10 s.
