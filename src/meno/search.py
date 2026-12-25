@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -20,6 +20,7 @@ WEIGHTS = {"title": 3.0, "cues": 2.0, "body": 1.0, "path": 1.5}
 UNASKED = 6.0  # to interrupt an agent that did not ask, a match has to be strong
 ASKED = 4.5  # an agent that asked can judge weak matches itself, and is told they are weak
 TAIL = 0.6  # drop matches this much weaker than the best one
+LONG = 30  # informative words in a prompt; beyond this, chance matches pile up and the floor rises
 COVERAGE = 0.5  # bonus for a memory that answers the whole prompt, which matters for short prompts
 SAME_SUBJECT = 0.2
 _K1, _B = 1.2, 0.5
@@ -266,13 +267,22 @@ class Hit:
         return self.score < UNASKED
 
 
+_JOINED = "\u0e00-\u0eff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af"
+_UNSPACED = re.compile(f"[{_JOINED}]")
+# Vowel signs are not letters to `re`, so scripts that use them are listed.
+_WORD = re.compile(f"[{_JOINED}]+|(?:(?![{_JOINED}])[^\\W_]|[\u0300-\u036f\u0591-\u05c7\u064b-\u065f\u0900-\u0dff])+")
+
+
 def words(text: str, split: bool = True) -> list[str]:
     """Lowercase words without stop words. `parseHTTPUrl` gives itself and its parts.
 
     The whole word stays, because SQLite, GitHub and GraphQL are written both ways.
     """
     out = []
-    for raw in re.findall(r"[^\W_]+", text):
+    for raw in _WORD.findall(text):
+        if _UNSPACED.match(raw):  # Chinese, Japanese, Korean, Thai: pairs of characters stand in for words
+            out += [raw[i : i + 2] for i in range(max(len(raw) - 1, 1))]
+            continue
         parts = (
             re.sub(r"([a-z0-9])([A-Z])|([A-Z])([A-Z][a-z])", r"\1\3 \2\4", raw).lower().split()
             if split
@@ -310,9 +320,11 @@ def terms(text: str) -> dict[str, str]:
 
 
 class Index:
-    def __init__(self, memories: Iterable[Memory]):
+    def __init__(self, memories: Iterable[Memory], subject: Callable[[Memory], str] = lambda m: m.id):
+        """`subject` groups memories that are versions of one another, so they are not mistaken for common words."""
         self.docs: list[tuple[Memory, Counter[str], float]] = []
         self.df: Counter[str] = Counter()
+        seen: dict[str, set[str]] = {}
         for m in memories:
             tf: Counter[str] = Counter()
             fields = {"title": m.title, "cues": " ".join(m.cues), "body": m.body}
@@ -321,29 +333,38 @@ class Index:
                 for w in words(text):
                     tf[stem(w)] += WEIGHTS[name]
             self.docs.append((m, tf, sum(tf.values())))
-            self.df.update(tf.keys())
+            for t in tf:
+                seen.setdefault(t, set()).add(subject(m))
+        self.df.update({t: len(s) for t, s in seen.items()})
+        self.subjects = len({s for group in seen.values() for s in group})
         self.mean = sum(d[2] for d in self.docs) / len(self.docs) if self.docs else 1.0
 
     def weight(self, term: str) -> float:
         """How telling a word is: rare in this project counts more, filler counts less."""
         # A small project has seen few words, so pretend to 30 memories before trusting rarity.
-        n = max(len(self.docs), 30)
+        n = max(self.subjects, 30)
         idf = lambda df: math.log(1 + (n - df + 0.5) / (df + 0.5))  # noqa: E731
         # Scaled to 0..3 whatever the size of the project, so that the floors keep their meaning.
         return 3 * idf(self.df[term]) / idf(1) * (0.25 if term in _COMMON_STEMS else 1.0)
 
+    def _asked_weight(self, term: str) -> float:
+        """What most memories mention, such as the product's name, tells them apart no better than filler."""
+        everywhere = self.subjects >= 3 and self.df[term] > self.subjects / 2 and term not in _COMMON_STEMS
+        return self.weight(term) * (0.25 if everywhere else 1.0)
+
     def _score(self, query: Iterable[str], tf: Counter[str], length: float) -> dict[str, float]:
         norm = _K1 * (1 - _B + _B * length / self.mean)
-        return {t: self.weight(t) * tf[t] * (_K1 + 1) / (tf[t] + norm) for t in query if t in tf}
+        return {t: self._asked_weight(t) * tf[t] * (_K1 + 1) / (tf[t] + norm) for t in query if t in tf}
 
     def search(self, query: str, floor: float) -> list[Hit]:
         """Every memory above the relevance floor, best first."""
         asked = terms(query)
-        whole = sum(map(self.weight, asked)) or 1.0
+        whole = sum(map(self._asked_weight, asked)) or 1.0
+        floor *= max(1.0, len(asked) / LONG)
         hits = []
         for m, tf, length in self.docs:
             parts = self._score(asked, tf, length)
-            covered = sum(self.weight(t) for t in parts) / whole
+            covered = sum(self._asked_weight(t) for t in parts) / whole
             score = sum(parts.values()) * (1 + COVERAGE * covered**2)
             if score >= floor:
                 hits.append(Hit(m, score, [asked[t] for t in sorted(parts, key=lambda t: -parts[t])]))
@@ -352,7 +373,7 @@ class Index:
     def similar(self, new: Memory) -> list[Memory]:
         """Memories that seem to be about the same subject as `new`, closest first."""
         scored = [(self.closeness(new, m), m) for m, _, _ in self.docs]
-        return [m for s, m in sorted(scored, key=lambda x: -x[0]) if s >= SAME_SUBJECT][:3]
+        return [m for s, m in sorted(scored, key=lambda x: -x[0]) if s >= SAME_SUBJECT]
 
     def closeness(self, a: Memory, b: Memory) -> float:
         """Cosine of the two memories, over words weighted by how telling they are."""

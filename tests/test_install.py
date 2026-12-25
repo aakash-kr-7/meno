@@ -116,3 +116,74 @@ def test_backups_are_never_offered_to_git(p):
 
     out = subprocess.run(["git", "ls-files"], cwd=p.root, capture_output=True, text=True).stdout
     assert "backup" not in out
+
+
+def test_the_users_own_hooks_survive_even_if_they_mention_meno(p):
+    f = p.root / ".claude" / "settings.json"
+    f.parent.mkdir()
+    mine = ["python notify.py --log /var/log/meno hook finished", "./lint.sh && ./bin/meno hook claude stop"]
+    f.write_text(json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": c} for c in mine]}]}}))
+    install.setup(p, "claude")
+    data = json.loads(f.read_text("utf-8"))
+    assert [h["command"] for h in data["hooks"]["Stop"][0]["hooks"]] == mine
+    f.write_text(json.dumps({**data, "permissions": {}}))
+    said = install.uninstall(p)
+    assert [h["command"] for h in json.loads(f.read_text("utf-8"))["hooks"]["Stop"][0]["hooks"]] == mine
+    assert (p.local / "backup" / ".claude" / "settings.json").exists() and "backup" in said[-1]
+
+
+def test_an_edited_rule_file_belongs_to_the_user(p):
+    install.setup(p, "cursor")
+    f = p.root / ".cursor" / "rules" / "meno.mdc"
+    f.write_text(f.read_text("utf-8") + "Team rule: never touch billing\n", "utf-8")
+    assert install.connected(p.root, "cursor") == []
+    install.setup(p, "cursor")
+    assert "Team rule" in f.read_text("utf-8")
+    assert any(line.startswith("KEPT") for line in install.uninstall(p)) and "Team rule" in f.read_text("utf-8")
+
+
+def test_an_untouched_rule_file_is_upgraded(p, monkeypatch):
+    target = install.CLIENTS["cursor"].targets[1]
+    install.setup(p, "cursor")
+    monkeypatch.setattr(target, "fresh", "newer meno text\n")
+    install.setup(p, "cursor")
+    assert (p.root / target.path).read_text("utf-8") == "newer meno text\n"
+
+
+def test_codex_tables_written_between_our_markers_are_kept(p):
+    install.setup(p, "codex")
+    f = p.root / ".codex" / "config.toml"
+    f.write_text(
+        f.read_text("utf-8").replace("# <<< meno", '[mcp_servers.github]\ncommand = "gh"\n# <<< meno'), "utf-8"
+    )
+    install.uninstall(p)
+    assert tomllib.loads(f.read_text("utf-8")) == {"mcp_servers": {"github": {"command": "gh"}}}
+
+
+@pytest.mark.parametrize(
+    "table", ['command = "python"\nargs = ["-m", "apps.mcp"]', 'command = "meno"\nargs = ["mcp"]\nenabled = false']
+)
+def test_an_old_or_disabled_codex_entry_is_not_called_connected(p, table):
+    f = p.root / ".codex" / "config.toml"
+    f.parent.mkdir()
+    f.write_text(f"[mcp_servers.meno]\n{table}\n")
+    assert install.connected(p.root, "codex")
+    assert install.setup(p, "codex")[0].startswith("FAILED")
+
+
+def test_broken_unicode_is_refused(p):
+    (p.root / ".mcp.json").write_text('{"x": "\\ud83d"}')
+    assert install.setup(p, "claude")[0].startswith("FAILED")
+
+
+def test_a_symlinked_config_stays_a_symlink(p):
+    real = p.root / "shared.json"
+    real.write_text("{}")
+    try:
+        (p.root / ".mcp.json").symlink_to(real)
+    except OSError:
+        pytest.skip("this Windows account may not create symlinks")
+    install.setup(p, "claude")
+    assert (p.root / ".mcp.json").is_symlink() and "meno" in real.read_text("utf-8")
+    install.uninstall(p)
+    assert (p.root / ".mcp.json").is_symlink() and real.read_text("utf-8") == "{}"

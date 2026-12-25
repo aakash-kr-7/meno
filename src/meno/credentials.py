@@ -14,9 +14,12 @@ _PATTERNS = {
     "an API key": r"\bsk-[A-Za-z0-9_-]{20,}",
     "a JSON web token": r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.",
     "a password in a URL": r"\b[a-z][a-z0-9+.-]*://[^\s:/@]+:(?!\$|<|\{|\*|%|x+@|password@|pass@)[^\s/@]{3,}@",
+    "an authorization header": r"(?i)\b(?:bearer|basic)\s+(?=[A-Za-z+/_=.-]*\d)[A-Za-z0-9+/_=.-]{16,}",
     "a hard-coded secret": (
-        r"(?i)(?:password|passwd|secret|api_?key|access_?token|auth_?token|private_?key)[\"']?\s*[:=]\s*"
-        r"[\"'](?!\$|<|\{|changeme|example|your)[^\"'\s]{8,}[\"']"
+        r"(?i)(?:password|passwd|secret|api_?key|access_?key|access_?token|auth_?token|private_?key)\w*[\"']?\s*[:=]\s*"
+        r"(?:[\"'](?!\$|<|\{|changeme|example|your)[^\"'\s]{8,}[\"']"
+        # Without quotes it could be code, so ask for letters and digits, and nothing that looks like an expression.
+        r"|(?=[^\s]*\d)(?=[^\s]*[a-z])[^\s\"'()\[\]{}<>$,;.]{8,}(?=\s|$))"
     ),
 }
 _COMPILED = {name: re.compile(p) for name, p in _PATTERNS.items()}

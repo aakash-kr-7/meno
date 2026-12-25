@@ -21,6 +21,7 @@ MAX_QUOTE_LINES = 12
 MAX_EVIDENCE_BYTES = 5_000_000
 
 _ID = re.compile(r"[a-z0-9]{4,16}")
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 _FIELDS = {"id", "kind", "created", "by", "cues", "replaces", "retired", "confirmed", "evidence"}
 
 
@@ -101,14 +102,19 @@ def _solid_lines(text: str) -> list[tuple[int, str]]:
 
 def find_lines(text: str, quote: str) -> int | None:
     """Line number where the quoted lines appear in order, wherever they moved to."""
+    return next(iter(find_all(text, quote)), None)
+
+
+def find_all(text: str, quote: str) -> list[int]:
     want = [s for _, s in _solid_lines(quote)]
     have = _solid_lines(text)
     if not want:
-        return None
+        return []
+    found = []
     for i in range(len(have) - len(want) + 1):
         if have[i][1] == want[0] and [s for _, s in have[i : i + len(want)]] == want:
-            return have[i][0]
-    return None
+            found.append(have[i][0])
+    return found
 
 
 def fingerprint(text: str) -> str:
@@ -154,9 +160,18 @@ def dump(m: Memory) -> str:
     return "\n".join(out).encode("utf-8", "replace").decode()
 
 
+def salvage_replaces(text: str) -> list[str]:
+    """Ids a broken file says it replaces, from both sides of a merge conflict.
+
+    A decision must not come back to life because its replacement has a typo.
+    """
+    lists = re.findall(r"^\s*replaces\s*=\s*\[(.*?)\]", text, re.M | re.S)
+    return [i for part in lists for i in re.findall(r"[\"']([a-z0-9]{4,16})[\"']", part)]
+
+
 def parse(text: str, file: Path | None = None) -> Memory:
     text = text.removeprefix("\ufeff").replace("\r\n", "\n")
-    if any(line.startswith(("<<<<<<< ", ">>>>>>> ")) for line in text.split("\n")):
+    if re.search(r"^<<<<<<< .*^=======$.*^>>>>>>> ", text, re.M | re.S):
         raise Refused("has unresolved merge conflict markers")
     if not text.startswith("+++\n") or "\n+++\n" not in text[3:]:
         raise Refused("has no front matter between two `+++` lines")
@@ -170,6 +185,8 @@ def parse(text: str, file: Path | None = None) -> Memory:
     for key in ("id", "kind", "created", "by", "retired", "confirmed"):
         if not isinstance(meta.get(key, ""), str):
             raise Refused(f"`{key}` must be a string in quotes")
+        if _CONTROL.search(meta.get(key, "")) or len(meta.get(key, "")) > 500:
+            raise Refused(f"`{key}` must be one line of at most 500 characters")
     for key in ("cues", "replaces"):
         value = meta.get(key, [])
         if not isinstance(value, list) or not all(isinstance(x, str) for x in value):
@@ -181,6 +198,10 @@ def parse(text: str, file: Path | None = None) -> Memory:
     title, _, body = rest.strip().partition("\n")
     if not title.startswith("# ") or not title[2:].strip():
         raise Refused("the text must start with a `# Title` line")
+    if len(title) - 2 > MAX_TITLE or _CONTROL.search(title):
+        raise Refused(f"the title must be one line of at most {MAX_TITLE} characters")
+    if len(body.strip()) > MAX_BODY:
+        raise Refused(f"the body is longer than {MAX_BODY} characters")
     evidence = []
     raw = meta.get("evidence", [])
     if not isinstance(raw, list):
@@ -188,6 +209,8 @@ def parse(text: str, file: Path | None = None) -> Memory:
     for e in raw:
         if not isinstance(e, dict) or not isinstance(e.get("path"), str):
             raise Refused("each [[evidence]] needs a `path`")
+        if _CONTROL.search(e["path"]) or len(e["path"]) > 500:
+            raise Refused("an evidence `path` must be one line of at most 500 characters")
         quote, sha = e.get("quote"), e.get("sha")
         if not isinstance(quote, str) and not isinstance(sha, str):
             raise Refused(f"evidence for {e['path']} needs a `quote` of the lines it rests on")

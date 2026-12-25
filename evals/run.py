@@ -84,6 +84,21 @@ def measure(names: list[str], floor: float, limit: int, cues: bool = True, misse
     return out
 
 
+def hard_cases() -> tuple[float, float]:
+    """How often nothing is injected for pasted text, and for irrelevant prompts in projects with 3 memories."""
+    corpus, asked = load()
+    repo = HERE.parent
+    texts = [f.read_text("utf-8") for f in (repo / "LICENSE", *sorted((repo / "src" / "meno").glob("*.py")))]
+    pasted = [not Fixed(ms).recall(t, 3, search.UNASKED) for ms in corpus.values() for t in texts]
+    tiny = []
+    for name, ms in corpus.items():
+        for start in range(0, 18, 3):
+            p = Fixed(ms[start : start + 3])
+            quiet = (q["prompt"] for q in asked["queries"] if q["project"] == name and not q["relevant"])
+            tiny += [not p.recall(q, 3, search.UNASKED) for q in quiet]
+    return sum(pasted) / len(pasted), sum(tiny) / len(tiny)
+
+
 def main() -> None:
     args = argparse.ArgumentParser()
     args.add_argument("--misses", action="store_true")
@@ -104,6 +119,8 @@ def main() -> None:
             f"{r['precision']:.0%}",
         ]
         print(f"{label:44}" + "".join(f"{c:>12}" for c in cells))
+    pasted, tiny = hard_cases()
+    print(f"\nunasked, stays quiet: {pasted:.0%} for pasted source files, {tiny:.0%} in projects of three memories")
     print("\nnew memory that reverses an old one without saying so:")
     for label, names in (("shop (tuned on)", ["shop"]), ("mobile + infra (held out)", held)):
         r = measure(names, search.UNASKED, 3)

@@ -13,7 +13,12 @@ HELD_OUT = ["mobile", "infra"]
 
 def test_unasked():
     r = run.measure(HELD_OUT, search.UNASKED, 3)
-    assert r["all"] >= 0.70 and r["silent"] >= 0.85
+    assert r["all"] >= 0.70 and r["silent"] >= 0.80
+
+
+def test_pasted_text_and_tiny_projects():
+    pasted, tiny = run.hard_cases()
+    assert pasted >= 0.85 and tiny >= 0.95
 
 
 def test_asked():

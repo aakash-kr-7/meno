@@ -2,10 +2,12 @@
 
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 from conftest import DB, git, sqlite
 
+from meno import render
 from meno.memory import Refused
 from meno.store import NoProject, Project, SameSubject, find_root
 
@@ -181,12 +183,32 @@ def test_two_branches_that_replace_the_same_decision_merge_and_are_contested(p):
         "AKIAIOSFODNN7EXAMPLQ",
         'password = "correct-horse-battery"',
         "sk-proj-abcdefghijklmnopqrstuvwxyz",
+        "password: hunter2hunter2",
+        "DB_PASSWORD=hunter2hunter2",
+        "Authorization: Bearer 9f8a7b6c5d4e3f2a1b0c",
+        "it's API_SECRET = \"9f8a7b6c5d4e3f2a\" isn't it'",
     ],
 )
 def test_credentials_are_refused_and_not_repeated(p, secret):
     with pytest.raises(Refused) as e:
         p.remember("fact", "How to connect", f"Use {secret} for it.")
     assert secret not in str(e.value) and not p.memories
+
+
+@pytest.mark.parametrize(
+    "fine",
+    [
+        "password = get_password(user1)",
+        "The secret: rotate it every 90 days",
+        "token = os.environ['API_KEY_2']",
+        "Basic authentication is refused",
+        "PASSWORD_MIN_LENGTH=12",
+        "secret_key: settings.SECRET_KEY2",
+        "postgres://user:${DB_PASSWORD}@host/db",
+    ],
+)
+def test_talking_about_credentials_is_allowed(p, fine):
+    assert p.remember("fact", "How it works", fine)[1]
 
 
 def test_credentials_in_quoted_code_are_refused(p):
@@ -250,25 +272,126 @@ def test_without_git_the_meno_folder_marks_the_project(tmp_path):
 
 def test_many_writers_at_once_lose_nothing(root):
     def write(n):
-        ids = []
-        for _ in range(4):
-            q = Project(root)
-            m, _ = q.remember(
-                "fact", f"zeta{n} omicron{len(ids)}", f"kappa{n}x{len(ids)}", separate_from=list(q.memories)
-            )
-            ids.append(m.id)
-        return ids
+        return [Project(root).remember("fact", f"zeta{n}x{k} omicron{n}x{k}", f"kappa{n}x{k}")[0].id for k in range(4)]
 
     with ThreadPoolExecutor(6) as pool:
         ids = [i for r in pool.map(write, range(6)) for i in r]
     p = Project(root)
-    assert set(ids) == set(p.memories) and not p.broken
-    assert not list(p.dir.glob(".tmp*"))
+    assert len(ids) == 24 and set(ids) == set(p.memories) and not p.broken
+    assert not list(p.dir.glob(".tmp*")) and not (p.local / "lock").exists()
+
+
+def test_two_agents_cannot_save_contradictions_at_the_same_moment(root):
+    def write(broker):
+        try:
+            return Project(root).remember("decision", f"Use {broker} as the message broker", "Task queue.")[1]
+        except SameSubject:
+            return False
+
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(write, ["Redis", "RabbitMQ"])) == [False, True]
+
+
+def test_every_similar_memory_is_asked_about_not_just_the_closest(p):
+    ids = []
+    for n in range(7):
+        body = f"Cache of sessions in Redis, part {n}."
+        ids.append(p.remember("fact", f"Sessions are cached in Redis {n}", body, separate_from=ids)[0].id)
+    with pytest.raises(SameSubject) as e:
+        p.remember("decision", "Sessions are cached in Postgres", "Fewer services.", replaces=ids[:5])
+    assert {m.id for m in e.value.similar} <= set(ids[5:])
+
+
+def test_a_broken_replacement_does_not_bring_the_old_decision_back(p):
+    old = p.remember("decision", "Use Postgres for storage", "Writers.", cues=["which database"])[0]
+    new = p.remember("decision", "Use SQLite for storage", "Simple.", replaces=[old.id])[0]
+    text = new.file.read_text("utf-8")
+    conflict = text.replace('kind = "decision"', '<<<<<<< a\nkind = "decision"\n=======\nkind = "fact"\n>>>>>>> b')
+    for broken in (conflict, text.replace("kind =", "kind")):
+        new.file.write_text(broken, "utf-8")
+        p.reload()
+        assert len(p.broken) == 1 and p.recall("which database for storage, postgres?") == []
+        assert "cannot be read" in render.hits(p, [])
+
+
+def test_text_that_looks_like_a_merge_conflict_is_refused_not_lost(p):
+    with pytest.raises(Refused, match="not saved"):
+        p.remember("gotcha", "Markers in lockfiles", "They look like\n<<<<<<< HEAD\na\n=======\nb\n>>>>>>> c")
+    assert not list(p.dir.glob("*.md"))
+
+
+def test_lines_that_occur_twice_cannot_be_evidence(p):
+    (p.root / "deploy.yml").write_text("staging:\n  replicas: 1\n  timeout_seconds: 30\nprod:\n  timeout_seconds: 30\n")
+    with pytest.raises(Refused, match="2 times"):
+        p.remember("fact", "Production times out after 30 seconds", "Gateway.", evidence=["deploy.yml:5"])
+    m = p.remember("fact", "Production times out after 30 seconds", "Gateway.", evidence=["deploy.yml:4-5"])[0]
+    (p.root / "deploy.yml").write_text(
+        "staging:\n  replicas: 1\n  timeout_seconds: 30\nprod:\n  timeout_seconds: 300\n"
+    )
+    p.reload()
+    assert p.status(p.get(m.id)).flagged
+
+
+def test_confirm_keeps_the_evidence_that_was_fine(p):
+    (p.root / "b.py").write_text("pool_size = 5\n")
+    m = sqlite(p, evidence=["src/db.py:4-7", "b.py:1"])
+    (p.root / "b.py").write_text("pool_size = 9\n")
+    p.reload()
+    assert [e.path for e in p.confirm(m.id, ["b.py:1"]).evidence] == ["src/db.py", "b.py"]
+
+
+def test_confirm_wants_new_lines_for_everything_that_is_gone(p):
+    (p.root / "b.py").write_text("pool_size = 5\n")
+    m = sqlite(p, evidence=["src/db.py:4-7", "b.py:1"])
+    (p.root / "b.py").write_text("pool_size = 9\n")
+    (p.root / "src" / "db.py").write_text("connect = psycopg.connect\n")
+    p.reload()
+    with pytest.raises(Refused, match="2 pieces"):
+        p.confirm(m.id, ["b.py:1"])
+
+
+def test_confirm_refuses_credentials_too(p):
+    m = sqlite(p)
+    (p.root / "k.py").write_text('API_KEY = "9f8a7b6c5d4e3f2a"\n')
+    with pytest.raises(Refused, match="secret"):
+        p.confirm(m.id, ["k.py:1"])
+    assert "9f8a" not in m.file.read_text("utf-8")
+
+
+def test_a_language_without_spaces_can_be_searched_and_compared(p):
+    p.remember(
+        "decision",
+        "\u30c7\u30fc\u30bf\u30d9\u30fc\u30b9\u306b\u306fSQLite\u3092\u4f7f\u7528\u3059\u308b",
+        "\u7c21\u5358\u3060\u304b\u3089",
+    )
+    assert p.recall("\u30c7\u30fc\u30bf\u30d9\u30fc\u30b9\u306f\u4f55\u3092\u4f7f\u3044\u307e\u3059\u304b")
+    with pytest.raises(SameSubject):
+        p.remember(
+            "decision",
+            "\u30c7\u30fc\u30bf\u30d9\u30fc\u30b9\u306b\u306fPostgres\u3092\u4f7f\u7528\u3059\u308b",
+            "\u5171\u6709",
+        )
+
+
+def test_a_nested_repository_shares_the_memory_of_its_project(p):
+    sqlite(p)
+    nested = p.root / "vendor" / "lib"
+    nested.mkdir(parents=True)
+    git(nested, "init", "-q")
+    assert find_root(nested) == p.root
+    assert find_root(nested, own=True) == nested.resolve()
+
+
+def test_a_home_folder_kept_in_git_is_nobodys_project(monkeypatch, tmp_path):
+    git(tmp_path, "init", "-q")
+    (tmp_path / "code").mkdir()
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    with pytest.raises(NoProject):
+        find_root(tmp_path / "code")
 
 
 def test_local_state_is_ignored_by_git_and_memory_is_not(p):
     sqlite(p)
-    (p.local).mkdir()
     (p.local / "x").write_text("x")
     out = subprocess.run(["git", "status", "--short", "-uall"], cwd=p.root, capture_output=True, text=True).stdout
     assert ".meno/memory/" in out and "local" not in out
