@@ -25,7 +25,7 @@ MAX_CHARS = 8000  # Claude Code moves anything over 10,000 out of the context
 # How people word a choice, a rule or a reversal. Misses are cheap, and so are false
 # alarms: the agent is asked once whether there is anything to keep.
 _SETTLES = re.compile(
-    r"""\b(?:let['\u2019]?s\ (?:use|keep|go|switch|move|stick|drop|stop|not|avoid|standardi[sz]e)
+    r"""\b(?:let['\u2019]?s\ (?!see|look|check|start|begin|try|debug|fix|talk|discuss|think|find|test|run|say|get|continue|review)\w+
     | (?:we|i)(?:['\u2019]ve|\ have)?\ (?:just\ )?(?:decided|chose|agreed|settled|rejected|ruled\ out)
     | (?:we|i)(?:['\u2019]re|\ are|\ am|['\u2019]m)?\ (?:going\ (?:with|to\ use)|switching|moving|dropping|sticking|not\ using)
     | (?:never|always|do\ not|don['\u2019]?t)\ use | no\ longer\ use
@@ -108,7 +108,11 @@ def on_prompt(p: Project, seen: Seen, data: dict) -> str:
     out = []
     fresh = [h for h in p.recall(prompt, limit=3, floor=search.UNASKED) if seen.news(p, h.memory)]
     if fresh:
-        out.append(f"MENO found project memory for this request. {render.NOTE}\n\n" + render.hits(p, fresh))
+        out.append(
+            f"MENO found project memory for this request. {render.NOTE}\n\n{render.hits(p, fresh)}\n\n"
+            "If the user's message changes any of this, it stays wrong for every later session until meno_remember is "
+            "called with `replaces`."
+        )
     seen.owed = _fingerprint(p) if _settles(prompt) else None
     if seen.owed is not None:
         out.append(

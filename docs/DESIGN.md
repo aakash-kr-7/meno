@@ -181,6 +181,10 @@ Watching a real Claude Code session changed the design:
 - **It called the tool blind.** Claude Code hides MCP tools behind a search step, so the first call had no arguments.
   `meno_recall` and `meno_remember` now ask to be loaded up front.
 - **It quoted a whole file as evidence**, which any edit would flag. Quotes are now limited to 12 lines.
+- **It lost a reversal.** "Let's return errors as plain text, the mobile app is gone" was shown the old decision, obeyed the
+  user and left the old decision standing. Injected memory now says what to do if the message changes it.
+
+These were single sessions, not a measured rate. An agent can still ignore all of it.
 
 An adversarial review by a fresh agent then reproduced 15 faults. All are fixed, each with a test. The ones that say most
 about the design:
