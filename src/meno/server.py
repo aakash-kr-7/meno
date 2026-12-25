@@ -38,6 +38,10 @@ Evidence = Annotated[
 ]
 Id = Annotated[str, Field(description="The id in square brackets, e.g. 'k3f9a2'")]
 
+# Claude Code hides MCP tools behind a search step unless told otherwise. A memory that has
+# to be searched for is a memory that is not used.
+_UP_FRONT = {"anthropic/alwaysLoad": True}
+
 
 def build(root: str | None = None) -> MCPServer:
     server = MCPServer("meno", version=__version__, instructions=INSTRUCTIONS, log_level="WARNING")
@@ -45,7 +49,7 @@ def build(root: str | None = None) -> MCPServer:
     def project() -> Project:
         return Project(root)
 
-    @server.tool(annotations=ToolAnnotations(read_only_hint=True), structured_output=False)
+    @server.tool(annotations=ToolAnnotations(read_only_hint=True), structured_output=False, meta=_UP_FRONT)
     def meno_recall(
         query: Annotated[str, Field(description="What you are about to do or want to know, in plain words")],
     ) -> str:
@@ -57,7 +61,7 @@ def build(root: str | None = None) -> MCPServer:
             p = project()
             return render.hits(p, p.recall(query)) or "Nothing relevant is recorded."
 
-    @server.tool(annotations=ToolAnnotations(destructive_hint=False), structured_output=False)
+    @server.tool(annotations=ToolAnnotations(destructive_hint=False), structured_output=False, meta=_UP_FRONT)
     def meno_remember(
         kind: Annotated[
             str,

@@ -17,7 +17,7 @@ KINDS = ("decision", "convention", "gotcha", "fact")
 MAX_TITLE = 120
 MAX_BODY = 2000
 MAX_CUES = 8
-MAX_QUOTE_LINES = 40
+MAX_QUOTE_LINES = 12
 MAX_EVIDENCE_BYTES = 5_000_000
 
 _ID = re.compile(r"[a-z0-9]{4,16}")
