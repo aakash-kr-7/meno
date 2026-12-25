@@ -1,36 +1,45 @@
-# ==============================================================================
-# (a) What this file is: PEP 621 compliant pyproject.toml configuration.
-# (b) What it does: Declares project packages, metadata, build tools, and all system dependency versions.
-# (c) How it fits into the MENO system: Used by pip / pip install to build and run the Python environment inside and outside Docker.
-# ==============================================================================
-
 [project]
-name = "meno"
-version = "0.2.0"
-description = "MENO — open-source persistent intelligence platform"
+name = "meno-memory"
+dynamic = ["version"]
+description = "Project memory that follows you across coding agents and knows when it has gone stale"
+readme = "README.md"
 requires-python = ">=3.11"
-dependencies = [
-    "fastapi>=0.111.0",
-    "uvicorn[standard]",
-    "sqlalchemy[asyncio]>=2.0.0",
-    "asyncpg",
-    "alembic",
-    "psycopg2-binary",
-    "redis[hiredis]>=5.0.0",
-    "pydantic>=2.0.0",
-    "pydantic-settings",
-    "sentence-transformers>=2.7.0",
-    "pgvector",
-    "httpx",
-    "python-dotenv",
-    "numpy",
-    "mcp>=1.0.0"
-]
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "aakash-kr-7" }]
+keywords = ["mcp", "memory", "coding-agents", "claude-code", "codex", "cursor"]
+dependencies = ["mcp>=2.4,<3"]
 
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["apps*", "core*", "knowledge*", "db*", "sdk*", "cli*", "tests*"]
+[project.scripts]
+meno = "meno.cli:main"
+
+[project.urls]
+Repository = "https://github.com/aakash-kr-7/meno"
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-xdist>=3.6", "ruff>=0.9"]
 
 [build-system]
-requires = ["setuptools>=61.0.0", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/meno/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/meno"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "evals", "docs/DESIGN.md", "README.md", "LICENSE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-n 4"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "BLE"]
+ignore = ["E501"]
