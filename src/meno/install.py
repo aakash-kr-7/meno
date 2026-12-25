@@ -45,6 +45,7 @@ class Target:
     add: Callable[[str], str]
     remove: Callable[[str], str]
     by_hand: str  # what to paste when the file cannot be edited safely
+    fresh: str | None = None  # for a file that is wholly MENO's: what this version would write
 
 
 @dataclass
@@ -77,6 +78,10 @@ def _json_edit(change: Callable[[dict], None]) -> Callable[[str], str]:
             return text
         found = re.search(r"\n([ \t]+)\S", text)
         out = json.dumps(data, indent=found[1] if found else "  ", ensure_ascii=False)
+        try:
+            out.encode()
+        except UnicodeEncodeError:
+            raise CannotEdit("it holds text that is not valid Unicode") from None
         return out + ("\n" if text.endswith("\n") or not text else "")
 
     return edit
@@ -96,8 +101,11 @@ def _server(path: str, key: str, entry: dict) -> Target:
 
 
 def _is_ours(handler: dict) -> bool:
-    line = " ".join([str(handler.get("command") or handler.get("bash") or ""), *map(str, handler.get("args") or [])])
-    return re.match(r'^"?(?:.*[\\/])?meno(?:\.exe)?"? hook ', line) is not None
+    """Only the exact commands MENO writes. A user's own hook may well mention meno."""
+    if "args" in handler:
+        return handler.get("command") == "meno" and handler["args"][:1] == ["hook"] and len(handler["args"]) == 3
+    line = str(handler.get("command") or "")
+    return re.fullmatch(r"meno hook (claude|codex|copilot) (session|prompt|tool|stop)", line) is not None
 
 
 def _hooks(path: str, groups: dict[str, dict]) -> Target:
@@ -134,18 +142,34 @@ def _hooks(path: str, groups: dict[str, dict]) -> Target:
 
 
 def _own_file(path: str, content: str) -> Target:
-    return Target(path, lambda _: content, lambda text: "" if text == content else text, content)
+    """A file that is MENO's alone. Once a person has edited it, it is theirs."""
+
+    def add(text: str) -> str:
+        if text.strip() and "meno" not in text:
+            raise CannotEdit("a file that is not MENO's is already there")
+        return text if text.strip() else content
+
+    def remove(text: str) -> str:
+        if text != content:
+            raise CannotEdit("it was edited after setup")
+        return ""
+
+    return Target(path, add, remove, content, fresh=content)
 
 
 def _codex_toml() -> Target:
-    block = re.compile(rf"\n?{re.escape(_TOML_START)}\n.*?{re.escape(_TOML_END)}\n?", re.S)
+    ours = tomllib.loads(_CODEX_TOML)["mcp_servers"]["meno"]
+    table = re.compile(r"^\[mcp_servers\.meno(?:\.[^\]\n]*)?\][^\n]*\n(?:(?!\[|# <<< meno)[^\n]*\n?)*", re.M)
 
     def add(text: str) -> str:
         try:
             data = tomllib.loads(text)
         except tomllib.TOMLDecodeError:
             raise CannotEdit("it is not valid TOML") from None
-        if "meno" in data.get("mcp_servers", {}):
+        there = data.get("mcp_servers", {}).get("meno")
+        if there is not None:
+            if {k: there.get(k) for k in ours} != ours or there.get("enabled") is False:
+                raise CannotEdit("it already has another [mcp_servers.meno]. Replace that table")
             return text
         out = text + ("\n" if text and not text.endswith("\n") else "") + ("\n" if text else "") + _CODEX_TOML
         try:
@@ -154,7 +178,13 @@ def _codex_toml() -> Target:
             raise CannotEdit("it defines mcp_servers in a way that a table cannot be added to") from None
         return out
 
-    return Target(".codex/config.toml", add, lambda text: block.sub("", text), _CODEX_TOML)
+    def remove(text: str) -> str:
+        if _CODEX_TOML in text:
+            return text.replace("\n" + _CODEX_TOML, "").replace(_CODEX_TOML, "")
+        text = table.sub("", text)  # someone wrote between our lines: take out our table and markers only
+        return "".join(x for x in text.splitlines(True) if x.strip() not in (_TOML_START, _TOML_END))
+
+    return Target(".codex/config.toml", add, remove, _CODEX_TOML)
 
 
 # --- the clients -----------------------------------------------------------
@@ -285,6 +315,8 @@ def setup(p: Project, key: str) -> list[str]:
         try:
             text = _read(file) if before is not None else ""
             after = t.add(text)
+            if t.fresh and before and _sha(before) == ledger.files.get(t.path, {}).get("sha"):
+                after = t.fresh  # untouched since an earlier version wrote it
         except UnicodeDecodeError:
             after, text = None, ""
             problem = "it is not UTF-8 text"
@@ -299,25 +331,25 @@ def setup(p: Project, key: str) -> list[str]:
         data = after.encode()
         if before is not None and b"\r\n" in before:
             data = data.replace(b"\n", b"\r\n")
-        entry = ledger.files.get(t.path)
+        entry, kept = ledger.files.get(t.path), ""
         if entry is None:
             entry = {"created": before is None}
             if before is not None:
                 write_atomic(ledger.dir / t.path, before)
+                kept = f", original kept in .meno/local/backup/{t.path}"
         elif before is not None and entry.get("sha") != _sha(before):
             entry["mixed"] = True  # edited by someone since, so the backup is no longer the whole story
         entry["sha"] = _sha(data)
         ledger.files[t.path] = entry
         ledger.save()
         write_atomic(file, data)
-        kept = "" if before is None else f", original kept in .meno/local/backup/{t.path}"
         said.append(f"{'created' if before is None else 'edited '} {t.path}{kept}")
     return said
 
 
 def uninstall(p: Project) -> list[str]:
     """Undo setup for every client. Memories are the user's and stay."""
-    ledger, said = Ledger(p), []
+    ledger, said, merged = Ledger(p), [], False
     for t in [t for c in CLIENTS.values() for t in c.targets]:
         file, entry = p.root / t.path, ledger.files.pop(t.path, None)
         if not file.exists():
@@ -336,7 +368,9 @@ def uninstall(p: Project) -> list[str]:
                 text = _read(file)
                 after = t.remove(text)
             except (CannotEdit, UnicodeDecodeError) as e:
-                if b"meno" in now:
+                if t.fresh:
+                    said.append(f"KEPT     {t.path}: {e}. Delete it if you do not need it")
+                elif b"meno" in now:
                     said.append(f"FAILED   {t.path}: {e}. Take the meno entry out by hand")
                 continue
             if after == text:
@@ -348,7 +382,13 @@ def uninstall(p: Project) -> list[str]:
             data = after.encode()
             write_atomic(file, data.replace(b"\n", b"\r\n") if b"\r\n" in now else data)
             said.append(f"cleaned  {t.path}, other settings kept")
-    if not any(line.startswith("FAILED") for line in said):
+            merged |= backup.exists()
+    if any(line.startswith("FAILED") for line in said):
+        return said
+    if merged:  # what was there before setup cannot be told apart from later edits, so keep it to compare
+        ledger.save()
+        said.append("The files as they were before setup are still in .meno/local/backup")
+    else:
         shutil.rmtree(p.local, ignore_errors=True)
         if p.dir.is_dir() and not any(p.dir.iterdir()):
             shutil.rmtree(p.dir.parent, ignore_errors=True)

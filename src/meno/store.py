@@ -13,6 +13,8 @@ import subprocess
 import tempfile
 import time
 import unicodedata
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -27,11 +29,13 @@ from .memory import (
     Memory,
     Refused,
     dump,
+    find_all,
     fingerprint,
     inside,
     now,
     parse,
     read_text,
+    salvage_replaces,
 )  # fmt: skip
 
 
@@ -59,20 +63,34 @@ class Status:
         return self.state == "current" and bool(self.problems or self.contested_by)
 
 
-def find_root(start: str | os.PathLike | None = None) -> Path:
-    """Nearest folder with .meno, otherwise the git root."""
+def find_root(start: str | os.PathLike | None = None, own: bool = False) -> Path:
+    """Nearest folder with .meno, otherwise the git root.
+
+    A repository nested in the project, such as a submodule, shares the project's
+    memory. With `own` it counts as a project itself, which is what setup wants.
+    The home folder never counts: dotfiles kept in git would make it everyone's project.
+    """
     here = Path(start or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()).resolve()
-    for d in (here, *here.parents):
-        if (d / ".meno" / "memory").is_dir() or (d / ".git").exists():
-            return d
+    home = Path.home().resolve()
+    folders = [d for d in (here, *here.parents) if d != home]
+    marked = next((d for d in folders if has_memory(d)), None)
+    git = next((d for d in folders if (d / ".git").exists()), None)
+    if marked and git and own and marked in git.parents:
+        return git
+    if marked or git:
+        return marked or git
     raise NoProject(
         f"{here} is not in a git repository and has no .meno folder. Run `meno setup` in the project folder first."
     )
 
 
+def has_memory(folder: Path) -> bool:
+    return (folder / ".meno" / "memory").is_dir()
+
+
 class Project:
-    def __init__(self, root: str | os.PathLike | None = None):
-        self.root = find_root(root)
+    def __init__(self, root: str | os.PathLike | None = None, own: bool = False):
+        self.root = find_root(root, own)
         self.dir = self.root / ".meno" / "memory"
         self.local = self.root / ".meno" / "local"
         self.reload()
@@ -81,6 +99,7 @@ class Project:
         self.memories: dict[str, Memory] = {}
         self.broken: list[tuple[Path, str]] = []  # files that could not be read, and why
         self._status: dict[str, Status] = {}
+        self._newer: dict[str, list[str]] = {}  # id -> what replaced it
         for file in sorted(self.dir.glob("*.md")) if self.dir.is_dir() else []:
             try:
                 m = parse(file.read_text("utf-8"), file)
@@ -89,9 +108,10 @@ class Project:
                 self.memories[m.id] = m
             except (Refused, UnicodeDecodeError) as e:
                 self.broken.append((file, str(e)))
+                for old in salvage_replaces(file.read_text("utf-8", "replace")):
+                    self._newer.setdefault(old, []).append(f"? {file.name}")
             except OSError as e:
                 self.broken.append((file, f"cannot be read: {e.strerror}"))
-        self._newer: dict[str, list[str]] = {}
         for m in self.memories.values():
             for old in m.replaces:
                 if old != m.id:
@@ -198,7 +218,7 @@ class Project:
         A match on one of them returns what replaced it.
         """
         best: dict[str, search.Hit] = {}
-        for hit in search.Index(self.memories.values()).search(query, floor):
+        for hit in search.Index(self.memories.values(), self._subject).search(query, floor):
             for head in self.heads(hit.memory.id):
                 via = None if head.id == hit.memory.id else hit.memory
                 new = search.Hit(head, max(hit.score * (0.9 if via else 1), floor), hit.matched, via)
@@ -207,7 +227,41 @@ class Project:
         ranked = sorted(best.values(), key=lambda h: -h.score)[:limit]
         return [h for h in ranked if h.score >= search.TAIL * ranked[0].score]
 
+    def _subject(self, m: Memory) -> str:
+        """A decision and everything it replaced are one subject."""
+        return min((h.id for h in self.heads(m.id)), default=m.id)
+
     # --- writing -----------------------------------------------------------
+
+    @contextmanager
+    def _locked(self) -> Iterator[None]:
+        """One writer at a time, so that two agents cannot both miss each other's memory."""
+        self.prepare()
+        lock, deadline = self.local / "lock", time.monotonic() + 10
+        while True:
+            try:
+                os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+                break
+            except (FileExistsError, PermissionError):  # Windows reports a lock being deleted as the latter
+                try:
+                    if time.time() - lock.stat().st_mtime > 30:  # its owner died
+                        lock.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                if time.monotonic() > deadline:
+                    raise Refused(f"another process is writing. If not, delete {lock}") from None
+                time.sleep(0.02)
+        try:
+            self.reload()
+            yield
+        finally:
+            for _ in range(20):
+                try:
+                    lock.unlink(missing_ok=True)
+                    break
+                except PermissionError:
+                    time.sleep(0.02)
+            self.reload()
 
     def remember(
         self, kind: str, title: str, body: str, *, cues: list[str] | None = None,
@@ -224,58 +278,67 @@ class Project:
             raise Refused(f"title must be one line of at most {MAX_TITLE} characters")
         if not body or len(body) > MAX_BODY:
             raise Refused(f"body must say what and why in at most {MAX_BODY} characters")
-        old = [self.get(r) for r in dict.fromkeys(replaces or [])]
-        apart = {self.get(s).id for s in separate_from or []}
-        for m in old:
-            if newer := self._newer.get(m.id):
-                heads = ", ".join(h.id for h in self.heads(m.id)) or "nothing current"
-                raise Refused(f"{m.id} was already replaced by {', '.join(newer)}. Replace {heads} instead")
-        new = Memory(
-            id=self._new_id(), kind=kind, title=title, body=body, created=now(), by=by, cues=cues,
-            replaces=[m.id for m in old], evidence=self.anchor(evidence or []),
-        )  # fmt: skip
-        if found := credentials.find(dump(new)):
-            raise Refused(f"not saved: this looks like it contains {found}. Describe it without the value")
-        for m in self.current():
-            if (m.title.lower(), m.body) == (title.lower(), body) and not old:
-                return m, False
-        settled = apart | {m.id for m in old}
-        similar = search.Index(self.current()).similar(new)
-        if undecided := [m for m in similar if m.id not in settled]:
-            raise SameSubject(undecided)
-        self._write(new)
-        self.reload()
+        with self._locked():
+            old = [self.get(r) for r in dict.fromkeys(replaces or [])]
+            settled = {m.id for m in old} | {self.get(x).id for x in separate_from or []}
+            for m in old:
+                if newer := self._newer.get(m.id):
+                    heads = ", ".join(h.id for h in self.heads(m.id)) or "nothing current"
+                    raise Refused(f"{m.id} was already replaced by {', '.join(newer)}. Replace {heads} instead")
+            new = Memory(
+                id=self._new_id(), kind=kind, title=title, body=body, created=now(), by=by, cues=cues,
+                replaces=[m.id for m in old], evidence=self.anchor(evidence or []),
+            )  # fmt: skip
+            for m in self.current():
+                if (m.title.lower(), m.body) == (title.lower(), body) and not old:
+                    return m, False
+            similar = [m for m in search.Index(self.current()).similar(new) if m.id not in settled]
+            if similar:
+                raise SameSubject(similar[:5])
+            self._write(new)
         return self.memories[new.id], True
 
     def confirm(self, id: str, evidence: list[str] | None = None) -> Memory:
         """Record that a flagged memory was checked and still holds."""
-        m = self.get(id)
-        if not self.is_current(m):
-            raise Refused(f"{m.id} is {self.status(m).state}, so there is nothing to confirm")
-        if evidence:
-            m.evidence = self.anchor(evidence)
-        for e, state in [] if evidence else self.status(m).problems:
-            if e.quote is not None or state == "missing":
-                raise Refused(
-                    f"the lines this rests on are gone from {e.path}. Pass evidence with the lines that "
-                    "show it now, for example ['src/app.py:10-14']"
-                )
-            e.sha = fingerprint(read_text(inside(self.root, e.path)) or "")
-        m.confirmed = now()
-        self._write(m)
-        self.reload()
+        with self._locked():
+            m = self.get(id)
+            if not self.is_current(m):
+                raise Refused(f"{m.id} is {self.status(m).state}, so there is nothing to confirm")
+            gone = self.status(m).problems
+            if evidence:
+                m.evidence = self._reanchor(m, gone, self.anchor(evidence))
+            else:
+                for e, state in gone:
+                    if e.quote is not None or state == "missing":
+                        raise Refused(
+                            f"the lines this rests on are gone from {e.path}. Pass evidence with the lines that "
+                            "show it now, for example ['src/app.py:10-14']"
+                        )
+                    e.sha = fingerprint(read_text(inside(self.root, e.path)) or "")
+            m.confirmed = now()
+            self._write(m)
         return self.memories[m.id]
 
+    def _reanchor(self, m: Memory, gone: list[tuple[Evidence, str]], new: list[Evidence]) -> list[Evidence]:
+        """New evidence takes the place of what no longer holds. What still holds stays."""
+        if len(new) < len(gone):
+            paths = ", ".join(e.path for e, _ in gone)
+            raise Refused(f"{len(gone)} pieces of evidence are gone ({paths}). Pass the new lines for each of them")
+        if gone:
+            lost = {id(e) for e, _ in gone}
+            kept = [e for e in m.evidence if id(e) not in lost]
+        else:  # nothing was wrong, so the caller is pointing at better lines in the same files
+            kept = [e for e in m.evidence if e.path not in {n.path for n in new}]
+        return kept + [e for i, e in enumerate(new) if e not in new[:i] and e not in kept]
+
     def retire(self, id: str, reason: str) -> Memory:
-        m = self.get(id)
         reason = " ".join(reason.split())
-        if not reason:
-            raise Refused("say why it no longer applies")
-        if found := credentials.find(reason):
-            raise Refused(f"not saved: the reason looks like it contains {found}")
-        m.retired = f"{now()[:10]} {reason}"
-        self._write(m)
-        self.reload()
+        if not reason or len(reason) > 400:
+            raise Refused("say in one line why it no longer applies")
+        with self._locked():
+            m = self.get(id)
+            m.retired = f"{now()[:10]} {reason}"
+            self._write(m)
         return self.memories[m.id]
 
     def anchor(self, specs: list[str]) -> list[Evidence]:
@@ -290,6 +353,8 @@ class Project:
             text = read_text(file)
             if text is None:
                 raise Refused(f"{rel} is too large to use as evidence")
+            if rel.split("/")[0].lower() in (".git", ".meno"):
+                raise Refused(f"{rel} is not part of the project's code")
             if self._git_ignores(rel):
                 raise Refused(f"{rel} is ignored by git, so nobody else could check it")
             if start is None:
@@ -306,6 +371,11 @@ class Project:
             quote = "\n".join(lines[start - 1 : end])
             if len(re.findall(r"\w", quote)) < 6:
                 raise Refused(f"{spec!r} holds almost no text, so it cannot identify anything. Include more lines")
+            if len(places := find_all(text, quote)) > 1:
+                raise Refused(
+                    f"the text of {spec!r} appears {len(places)} times in the file (lines {', '.join(map(str, places[:5]))}), "
+                    "so MENO could not tell which one changed. Include the lines around it that make it unique"
+                )
             out.append(Evidence(rel, quote=quote))
         return out
 
@@ -326,22 +396,28 @@ class Project:
                 return id
 
     def _write(self, m: Memory) -> None:
-        self.prepare()
-        m.file = m.file or self.dir / f"{_slug(m.title)}{m.id}.md"
-        write_atomic(m.file, dump(m).encode())
+        """Every change goes through here, so nothing unsafe or unreadable reaches the disk."""
+        texts = [m.title, m.body, m.retired, *m.cues, *(e.quote or "" for e in m.evidence)]
+        if found := next(filter(None, map(credentials.find, texts)), None):
+            raise Refused(f"not saved: this looks like it contains {found}. Describe it without the value")
+        text = dump(m)
+        try:
+            parse(text)
+        except Refused as e:
+            raise Refused(f"not saved: the result could not be read back, because it {e}") from None
+        write_atomic(m.file or self.dir / f"{_slug(m.title)}{m.id}.md", text.encode())
 
     def prepare(self) -> None:
         """Create the folders. Safe to repeat."""
         self.dir.mkdir(parents=True, exist_ok=True)
-        ignore = self.dir.parent / ".gitignore"
-        if not ignore.exists():
-            write_atomic(
-                ignore, b"# Backups and per-session state. The memory folder is meant to be committed.\nlocal/\n"
-            )
+        ignore = self.local / ".gitignore"
+        if not ignore.exists():  # inside the folder, so that no other file has to be right for it to work
+            write_atomic(ignore, b"# Backups and per-session state of this machine\n*\n")
 
 
 def write_atomic(file: Path, data: bytes) -> None:
     """Readers see the old file or the new one, never half of it."""
+    file = file.resolve()  # write through a symlink, not over it
     file.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=file.parent, prefix=".tmp-")
     try:

@@ -31,6 +31,10 @@ def diagnose(start: str | None = None) -> list[Check]:
         return [*out, Check(False, "no project here", str(e))]
     out.append(Check(True, f"project {p.root}, {len(p.current())} current memories"))
     out.append(_writable(p))
+    if p._git_ignores(".meno/memory/x.md"):
+        out.append(
+            Check(None, "git ignores .meno/memory, so memories stay on this machine", "Change .gitignore to share them")
+        )
     for file, why in p.broken:
         out.append(Check(False, f"{_rel(p, file)} {why}", "Edit the file. Until then this memory is ignored"))
     for id in sorted(p._cycles):
@@ -71,8 +75,8 @@ def _on_path(exe: str | None) -> Check:
 
 def _writable(p: Project) -> Check:
     try:
+        p.prepare()
         probe = p.local / ".probe"
-        probe.parent.mkdir(parents=True, exist_ok=True)
         probe.write_text("x")
         probe.unlink()
         return Check(True, ".meno is writable")
@@ -103,7 +107,8 @@ def _clients(p: Project) -> list[Check]:
 
 
 def _claude_switched_off(root: Path) -> Check | None:
-    for name in ("settings.json", "settings.local.json"):
+    hooks_off = None
+    for name in ("settings.json", "settings.local.json"):  # the second one wins
         try:
             data = json.loads((root / ".claude" / name).read_text("utf-8-sig"))
         except (OSError, ValueError):
@@ -115,8 +120,10 @@ def _claude_switched_off(root: Path) -> Check | None:
                 f"Take meno out of disabledMcpjsonServers in .claude/{name}, or run `claude mcp reset-project-choices`"
             )
             return Check(False, "Claude Code was told to reject the meno server", fix)
-        if data.get("disableAllHooks"):
-            return Check(False, "Claude Code hooks are switched off", f"Remove disableAllHooks from .claude/{name}")
+        if "disableAllHooks" in data:
+            hooks_off = name if data["disableAllHooks"] else None
+    if hooks_off:
+        return Check(False, "Claude Code hooks are switched off", f"Remove disableAllHooks from .claude/{hooks_off}")
     return None
 
 

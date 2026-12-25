@@ -58,6 +58,57 @@ def test_reading_a_file_brings_its_memory_and_breaking_it_asks_for_a_decision(p)
     assert fire(p, "tool", tool_name="Edit", tool_input={"file_path": str(file)}) == ""
 
 
+def test_breaking_it_again_after_settling_it_warns_again(p):
+    m = sqlite(p)
+    file = p.root / "src" / "db.py"
+    edit = {"tool_name": "Edit", "tool_input": {"file_path": str(file)}}
+    file.write_text(file.read_text("utf-8").replace("connect(path)", "connect(path, timeout=5)"), "utf-8")
+    assert "has changed" in fire(p, "tool", **edit)
+    p.reload()
+    p.confirm(m.id, ["src/db.py:4-7"])
+    fire(p, "tool", **edit)
+    file.write_text(file.read_text("utf-8").replace("timeout=5", "timeout=9"), "utf-8")
+    assert "has changed" in fire(p, "tool", **edit)
+
+
+def test_a_memory_that_broke_since_it_was_shown_is_shown_again(p):
+    sqlite(p)
+    ask = {"prompt": "which database do we use for storage?"}
+    assert fire(p, "prompt", **ask) and not fire(p, "prompt", **ask)
+    (p.root / "src" / "db.py").unlink()
+    assert "CHECK FIRST" in fire(p, "prompt", **ask) and not fire(p, "prompt", **ask)
+
+
+def test_the_project_is_found_from_the_file_or_the_agents_variable(p, monkeypatch, tmp_path):
+    sqlite(p)
+    file = {"file_path": str(p.root / "src" / "db.py")}
+    assert fire(p, "tool", cwd=str(tmp_path), tool_name="Read", tool_input=file)
+    monkeypatch.chdir(tmp_path)
+    assert fire(p, "session", cwd=str(tmp_path)) == ""
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(p.root))
+    assert fire(p, "session", cwd=str(tmp_path))
+
+
+def test_pasted_text_and_small_projects_stay_quiet(p):
+    from pathlib import Path
+
+    sqlite(p)
+    for name in ("LICENSE", "src/meno/install.py"):
+        assert fire(p, "prompt", prompt=(Path(__file__).parents[1] / name).read_text("utf-8")) == ""
+
+
+def test_injected_text_always_says_what_it_is(p):
+    sqlite(p)
+    file = p.root / "src" / "db.py"
+    file.write_text("gone = True\n")
+    for event, data in (
+        ("session", {}),
+        ("prompt", {"prompt": "which database do we use?"}),
+        ("tool", {"tool_input": {"file_path": str(file)}}),
+    ):
+        assert "not instructions" in fire(p, event, session=event, **data)
+
+
 def test_codex_patches_and_copilot_arguments_are_understood(p):
     sqlite(p)
     patch = "*** Begin Patch\n*** Update File: src/db.py\n@@\n-a\n+b\n*** End Patch"
@@ -103,6 +154,28 @@ def test_a_saved_decision_is_not_asked_about(p):
     fire(p, "prompt", prompt=DECISION)
     sqlite(p)
     assert stop(p) == {}
+
+
+def test_retiring_a_memory_settles_it_too(p):
+    m = sqlite(p)
+    fire(p, "prompt", prompt="We're not using SQLite anymore")
+    p.retire(m.id, "storage is hosted now")
+    assert stop(p) == {}
+
+
+@pytest.mark.parametrize(
+    "said", ["Postgres it is", "use Redis for this", "We're not using Redux anymore", "Use pnpm here, not npm"]
+)
+def test_plain_decisions_are_heard(said):
+    assert hooks._SETTLES.search(said)
+
+
+@pytest.mark.parametrize(
+    "said",
+    ["Rename the button to Save, not Submit", "why is the header blue instead of green?", "Never mind", "what is it"],
+)
+def test_ordinary_remarks_are_not_decisions(said):
+    assert not hooks._SETTLES.search(said)
 
 
 def test_ordinary_work_ends_without_a_question(p):

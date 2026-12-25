@@ -87,7 +87,7 @@ def _setup(args) -> int:
     from .store import NoProject, Project
 
     try:
-        p = Project(args.project)
+        p = Project(args.project, own=True)
     except NoProject:  # no git here: this folder becomes the project
         here = Path(args.project or os.getcwd()).resolve()
         if here == Path.home() or here == Path(here.anchor):
@@ -154,7 +154,8 @@ def _recall(args) -> int:
     from .store import Project
 
     p = Project(args.project)
-    print(render.hits(p, p.recall(" ".join(args.query))) or "Nothing relevant is recorded.")
+    found = p.recall(" ".join(args.query))
+    print("\n".join(filter(None, ["" if found else "Nothing relevant is recorded.", render.hits(p, found)])))
     return 0
 
 

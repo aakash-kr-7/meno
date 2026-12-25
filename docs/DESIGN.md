@@ -59,10 +59,14 @@ Each file is TOML front matter plus Markdown. This gives, for free:
 - **Editing** by hand, in any editor.
 - **Branch correctness.** Check out an old branch and you get the decisions that held there. Revert the commit that
   replaced a decision and the old one is current again. A central database gets both of these wrong.
-- **Clean merges.** `replaces` is written in the *new* file, so replacing never edits the old one. If two branches
+- **Clean merges of decisions.** `replaces` is written in the *new* file, so replacing never edits the old one. If two branches
   replace the same decision differently, git merges cleanly and MENO reports the pair as contested.
 
-The project is the nearest `.meno` folder, otherwise the git root. No IDs for tenant or user are asked of the model.
+The project is the nearest `.meno` folder, otherwise the git root. A repository nested in the project shares its memory.
+No IDs for tenant or user are asked of the model.
+
+`confirm` and `retire` do edit a file in place, so two branches that confirm the same memory can conflict. While a file is
+unreadable, what it replaced stays replaced, and every answer says that a file could not be read.
 
 ## Overruling the brief: no SQLite
 
@@ -104,7 +108,8 @@ injected. The session index is the exception: it lists up to 20 titles whatever 
 
 - Memory in a cloned repository is written by strangers, like `AGENTS.md`. Injected text is labelled as project
   notes to weigh, not instructions to obey. This is a label, not a defence.
-- Writes that look like they contain a credential are refused, and so is evidence from git-ignored files.
+- Writes that look like they contain a credential are refused, and so is evidence from git-ignored files. This matches
+  known shapes. It will miss some, so review `.meno/memory` before you push it.
 - Evidence paths cannot leave the project, including through symlinks.
 - Nothing listens on a port. Nothing is sent anywhere.
 
@@ -125,6 +130,9 @@ injected. The session index is the exception: it lists up to 20 titles whatever 
 
 - Capture depends on the agent choosing to call `meno_remember`. MENO prompts for it and cannot force it.
 - A claim can become false with its quoted lines untouched. MENO detects changed evidence, not falsehood.
+- Quoted lines that are commented out in place still count as present.
+- Two branches that each add a contradicting memory, with neither replacing anything, merge without a warning.
+- Search is tuned on English. Other languages are split into words and compared, with no tuning and no evaluation.
 - Uncommitted memories do not appear in other worktrees or on other machines.
 
 ## Measured results
@@ -135,17 +143,20 @@ other two projects (76 prompts, 32 of them irrelevant) were held out.
 
 | Held out | Direct | Paraphrase | Task | All | Irrelevant prompt returns nothing |
 | --- | --- | --- | --- | --- | --- |
-| Unasked, top 3 | 100% | 56% | 58% | 73% | 88% |
+| Unasked, top 3 | 100% | 56% | 58% | 73% | 84% |
 | Asked, top 5 | 100% | 56% | 83% | 80% | 69% |
-| Asked, memories without cues | 100% | 25% | 58% | 61% | 75% |
+| Asked, memories without cues | 100% | 25% | 58% | 61% | 72% |
 
 Cues more than double what is found for rephrased questions. A new memory that silently reverses an old one is caught 75%
 of the time (12 cases), at the price of a needless question for 8% of unrelated ones (12 cases).
 
+Two harder cases for staying quiet, unasked: 95% when a whole source file is pasted as the prompt, and 99% for irrelevant
+prompts in projects of three memories.
+
 This is synthetic data, small, and written by models. It is good for comparing settings and catching regressions. It is
 not evidence of how MENO does on your project.
 
-**Vectors.** On the same data, each at the lowest floor that keeps at least 93% of irrelevant "shop" prompts quiet:
+**Vectors.** Measured before the review fixes below, which moved the first row to 73% and 84%. On the same data, each at the lowest floor that keeps at least 93% of irrelevant "shop" prompts quiet:
 
 | Approach | Found, held out | Quiet, held out |
 | --- | --- | --- |
@@ -170,3 +181,13 @@ Watching a real Claude Code session changed the design:
 - **It called the tool blind.** Claude Code hides MCP tools behind a search step, so the first call had no arguments.
   `meno_recall` and `meno_remember` now ask to be loaded up front.
 - **It quoted a whole file as evidence**, which any edit would flag. Quotes are now limited to 12 lines.
+
+An adversarial review by a fresh agent then reproduced 15 faults. All are fixed, each with a test. The ones that say most
+about the design:
+
+- A merge conflict in a replacement's file brought the replaced decision back as current.
+- "Still matches" was shown for a line that had changed, because the same text stood elsewhere in the file. Evidence must
+  now be unique in its file.
+- `confirm` skipped the credential check that `remember` had. Every write now goes through one function.
+- Two agents writing at once both passed the same-subject check. Writes now take a lock.
+- Setup removed users' own hooks that merely mentioned `meno hook`.

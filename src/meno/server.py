@@ -59,7 +59,9 @@ def build(root: str | None = None) -> MCPServer:
         """
         with _errors():
             p = project()
-            return render.hits(p, p.recall(query)) or "Nothing relevant is recorded."
+            found = p.recall(query)
+            text = render.hits(p, found)
+            return f"{render.NOTE}\n\n{text}" if found else f"Nothing relevant is recorded. {text}".strip()
 
     @server.tool(annotations=ToolAnnotations(destructive_hint=False), structured_output=False, meta=_UP_FRONT)
     def meno_remember(
@@ -123,7 +125,7 @@ def build(root: str | None = None) -> MCPServer:
         """Show one memory with its evidence and history: what it replaced and what replaced it."""
         with _errors():
             p = project()
-            return render.history(p, p.get(id))
+            return f"{render.NOTE}\n\n{render.history(p, p.get(id))}"
 
     return server
 
