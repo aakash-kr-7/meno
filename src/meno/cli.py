@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import sys
 
 from . import __version__
@@ -15,7 +16,7 @@ def _parser() -> argparse.ArgumentParser:
         prog="meno", description="Project memory that follows you across coding agents and knows when it is stale."
     )
     ap.add_argument("--version", action="version", version=f"meno {__version__}")
-    sub = ap.add_subparsers(dest="cmd", required=True, metavar="command")
+    sub = ap.add_subparsers(dest="cmd", metavar="command")
 
     def cmd(name: str, help: str) -> argparse.ArgumentParser:
         c = sub.add_parser(name, help=help, description=help)
@@ -23,7 +24,8 @@ def _parser() -> argparse.ArgumentParser:
         return c
 
     c = cmd("setup", "connect MENO to the coding agents used in this project")
-    c.add_argument("--for", dest="clients", help="only these, comma separated: claude, codex, vscode, cursor")
+    c.add_argument("agents", nargs="*", metavar="agent", help="only these: claude, codex, vscode, cursor")
+    c.add_argument("--for", dest="clients", default="", help="the same, comma separated")
     cmd("uninstall", "undo setup in this project; memories stay")
     cmd("doctor", "say what is wrong and how to fix it")
     c = cmd("recall", "search the project's memory")
@@ -52,9 +54,6 @@ def _parser() -> argparse.ArgumentParser:
         "demo", help="watch the whole loop run in a throwaway folder", description="watch the whole loop"
     )
     c.add_argument("--keep", action="store_true", help="leave the folder behind")
-    c = sub.add_parser("hook")  # called by agents, so it is left out of the help
-    c.add_argument("client")
-    c.add_argument("event", choices=["session", "prompt", "tool", "stop"])
     return ap
 
 
@@ -70,7 +69,12 @@ def main(argv: list[str] | None = None) -> int:
         if event in hooks.EVENTS and (out := hooks.run(client, event, sys.stdin.read())):
             print(out)
         return 0
-    args = _parser().parse_args(argv)
+    parser = _parser()
+    args = parser.parse_args(argv)
+    if not args.cmd:
+        parser.print_help()
+        print("\nNew here? `meno demo` shows what it does. `meno setup`, in a project folder, connects your agents.")
+        return 0
 
     from .memory import Refused
 
@@ -99,8 +103,7 @@ def _setup(args) -> int:
             return 1
         (here / ".meno" / "memory").mkdir(parents=True)
         p = Project(here)
-    if args.clients:
-        keys = [k.strip() for k in args.clients.split(",") if k.strip()]
+    if keys := [k.strip().lower() for k in [*args.agents, *args.clients.split(",")] if k.strip()]:
         if unknown := [k for k in keys if k not in install.CLIENTS]:
             print(f"meno: unknown agent {unknown[0]!r}. Choose from {', '.join(install.CLIENTS)}", file=sys.stderr)
             return 2
@@ -110,10 +113,10 @@ def _setup(args) -> int:
     print(f"Project: {p.root}")
     if not keys:
         print(
-            "\nNo known coding agent was found. Name one with `meno setup --for claude`, or give any MCP client "
+            "\nThe folder is ready, but no known coding agent was found. Name one with `meno setup claude`, or give any MCP client "
             "this server:\n" + json.dumps({"mcpServers": {"meno": {"command": "meno", "args": ["mcp"]}}}, indent=2)
         )
-        return 1
+        return 0
     failed = False
     for key in keys:
         c = install.CLIENTS[key]
@@ -123,20 +126,29 @@ def _setup(args) -> int:
             print("  " + line.replace("\n", "\n  "))
         print(f"  Next: {c.after}")
         print(f"  {c.unasked}")
-    print("\nMemories are files in .meno/memory. Commit them, and the files above, to share them with your team.")
+    if any((d / ".git").exists() for d in (p.root, *p.root.parents)):
+        print("\nMemories are files in .meno/memory. Commit them, and the files above, to share them with your team.")
+        print("Everyone who uses those files needs `meno` installed, or their agent reports a failing hook.")
+    else:
+        print("\nMemories are files in .meno/memory. This folder is not in git, so they stay on this machine.")
+    if not shutil.which("meno"):
+        print(
+            "\nThe `meno` command is not on PATH, so no agent can start it yet. Run `uv tool update-shell`, then open"
+        )
+        print("a new terminal and restart your editor.")
     print("`meno doctor` checks that everything works. `meno uninstall` undoes this.")
     return int(failed)
 
 
 def _uninstall(args) -> int:
-    from . import install
+    from . import install, render
     from .store import Project
 
     p = Project(args.project)
     said = install.uninstall(p)
     print("\n".join(said) or "Nothing to undo: no agent is connected here.")
     if p.memories:
-        print(f"Your {len(p.memories)} memories are still in {p.dir}. Delete that folder if you do not want them.")
+        print(f"{render.count(len(p.memories))} left in {p.dir}. Delete that folder if you do not want them.")
     return int(any(line.startswith("FAILED") for line in said))
 
 
@@ -159,7 +171,10 @@ def _recall(args) -> int:
 
     p = Project(args.project)
     found = p.recall(" ".join(args.query))
-    print("\n".join(filter(None, ["" if found else "Nothing relevant is recorded.", render.hits(p, found)])))
+    none = "Nothing relevant is recorded."
+    if p.current():
+        none += f" `meno list` shows all {len(p.current())}."
+    print("\n".join(filter(None, ["" if found else none, render.hits(p, found)])))
     return 0
 
 
@@ -173,7 +188,10 @@ def _list(args) -> int:
         print("\n\n".join(render.full(p, m) for m in found) or "Nothing needs a check.")
         return int(bool(found))
     found = sorted(p.memories.values(), key=lambda m: m.created, reverse=True) if args.all else p.current()
-    print("\n".join(render.line(p, m) for m in found) or "No memories yet.")
+    none = "No memories yet."
+    if p.memories:
+        none = f"Nothing is current. `meno list --all` shows {render.count(len(p.memories), 'older')}."
+    print("\n".join(render.line(p, m) for m in found) or none)
     if p.broken:
         print(f"{len(p.broken)} files could not be read. `meno doctor` says why.", file=sys.stderr)
     return 0

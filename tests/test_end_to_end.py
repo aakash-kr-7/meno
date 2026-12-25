@@ -115,6 +115,27 @@ def test_setup_works_without_git_and_refuses_the_home_folder(tmp_path):
     assert meno(home, "setup", "--for", "claude").returncode == 1 and not (home / ".mcp.json").exists()
 
 
+def test_the_first_words_a_newcomer_sees_point_somewhere(root, tmp_path, monkeypatch):
+    bare = meno(root)
+    assert bare.returncode == 0 and "meno demo" in bare.stdout and "meno setup" in bare.stdout
+    assert "hook" not in meno(root, "nonsense").stderr
+    loose = tmp_path / "loose"
+    loose.mkdir()
+    assert "not in git" in meno(loose, "setup", "--for", "claude").stdout
+    assert "Commit them" in meno(root, "setup", "Claude").stdout
+    env = {**os.environ, "PATH": str(loose)}
+    assert "uv tool update-shell" in meno(root, "setup", "--for", "claude", env=env).stdout
+
+
+def test_an_empty_answer_says_what_there_is(root, p):
+    assert meno(root, "recall", "center", "the", "button").stdout.strip() == "Nothing relevant is recorded."
+    sqlite(p)
+    assert "shows all 1" in meno(root, "recall", "center", "the", "button").stdout
+    meno(root, "retire", next(iter(p.memories)), "gone")
+    assert "--all" in meno(root, "list").stdout
+    assert "1 memory left" in meno(root, "uninstall").stdout
+
+
 def test_the_demo_holds_and_cleans_up(tmp_path):
     env = {**os.environ, "TMP": str(tmp_path), "TEMP": str(tmp_path), "TMPDIR": str(tmp_path)}
     r = meno(tmp_path, "demo", env=env)
