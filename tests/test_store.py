@@ -395,3 +395,13 @@ def test_local_state_is_ignored_by_git_and_memory_is_not(p):
     (p.local / "x").write_text("x")
     out = subprocess.run(["git", "status", "--short", "-uall"], cwd=p.root, capture_output=True, text=True).stdout
     assert ".meno/memory/" in out and "local" not in out
+
+
+def test_a_claim_about_the_same_lines_is_held_back_whatever_its_words(p):
+    old = sqlite(p, cues=[])
+    with pytest.raises(SameSubject) as held:
+        p.remember("decision", "Go with Postgres", "Several writers now.", evidence=["src/db.py:5-6"])
+    assert [m.id for m in held.value.similar] == [old.id]
+    p.remember("fact", "Callers must hang up", "Nothing else does.", evidence=["src/db.py:10-11"])
+    new, _ = p.remember("decision", "Go with Postgres", "Several writers.", evidence=["src/db.py:5"], replaces=[old.id])
+    assert new in p.current() and old.id not in {m.id for m in p.current()}

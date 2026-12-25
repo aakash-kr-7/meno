@@ -292,11 +292,24 @@ class Project:
             for m in self.current():
                 if (m.title.lower(), m.body) == (title.lower(), body) and not old:
                     return m, False
-            similar = [m for m in search.Index(self.current()).similar(new) if m.id not in settled]
+            close = [m for m in self.current() if self._shares_lines(m, new)]
+            close += [m for m in search.Index(self.current()).similar(new) if m not in close]
+            similar = [m for m in close if m.id not in settled]
             if similar:
                 raise SameSubject(similar[:5])
             self._write(new)
         return self.memories[new.id], True
+
+    def _shares_lines(self, old: Memory, new: Memory) -> bool:
+        """Two claims about the same lines are worth a question, even when they share no words."""
+        found = self.status(old).lines
+        for i, e in enumerate(old.evidence):
+            for f in new.evidence:
+                if i in found and f.quote and _same(e.path, f.path):
+                    text = read_text(inside(self.root, f.path)) or ""
+                    if _span(text, e.quote) & _span(text, f.quote):
+                        return True
+        return False
 
     def confirm(self, id: str, evidence: list[str] | None = None) -> Memory:
         """Record that a flagged memory was checked and still holds."""
@@ -448,6 +461,11 @@ def _split_spec(spec: str) -> tuple[str, int | None, int | None]:
 
 def _same(a: str, b: str) -> bool:
     return a.lower() == b.lower() if os.name == "nt" else a == b
+
+
+def _span(text: str, quote: str) -> set[int]:
+    start = find_all(text, quote)[0]
+    return set(range(start, start + len(quote.strip("\n").splitlines())))
 
 
 def _slug(title: str) -> str:
