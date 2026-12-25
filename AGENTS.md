@@ -1,12 +1,8 @@
-<!-- MENO project instructions for AI coding agents. Read by Copilot, Codex, and compatible tools. Keep under 15 lines — read on every turn. -->
+MENO is a Python package in `src/meno`. Read `docs/DESIGN.md` before changing how memories are stored, ranked or flagged.
 
-This project uses MENO for persistent knowledge.
-Before starting any non-trivial task:
-
-1. Call meno_retrieve with a query describing what you are about to do.
-2. Check for existing decisions, patterns, or bug fixes before re-deriving them.
-   After completing a task involving a decision, pattern, or bug fix:
-3. Call meno_store with the appropriate type (decision/code_pattern/bug_report/etc).
-   Before ending a long session or switching tools:
-4. Call meno_promote_session to extract structured knowledge from this session.
-   The knowledge graph is the source of truth. Prefer it over re-deriving.
+- `uv run pytest` and `uv run ruff check .` must pass. Tests use temporary folders and must stay that way.
+- After changing `src/meno/search.py`, run `uv run python evals/run.py`. Tune on the "shop" project only; the other two
+  are held out. Update the numbers in `docs/DESIGN.md` if they move.
+- Hooks run on every prompt. Keep `mcp` out of their import path, and never let one fail loudly.
+- Status is computed when a memory is read. Do not store it.
+- The only runtime dependency is `mcp`. Adding another needs a reason in `docs/DESIGN.md`.

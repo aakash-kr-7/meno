@@ -1,6 +1,6 @@
 # MENO design
 
-Status: approved for build on 2026-12-25. Sections marked *measured* were filled in from runs, not estimates.
+Written before the build on 2026-12-25, then corrected against what running it showed. See "What the first build got wrong".
 
 ## The problem
 
@@ -79,19 +79,26 @@ need this memory. That moves the semantic work to write time, where a strong mod
 
 A relevance floor means weak matches return nothing. Every result states which words matched and where.
 
+There are two floors. To interrupt an agent that did not ask, a match has to be strong. An agent that calls
+`meno_recall` gets weaker matches too, by title only and labelled as weak, because it can judge them.
+
 ## Reaching the agent without being asked
 
-| Tool | Session start | Each prompt | After reading or editing a file | Otherwise |
-| --- | --- | --- | --- | --- |
-| Claude Code | hook | hook | hook | MCP |
-| Codex | hook | hook | hook, edits only | MCP. Hooks must be trusted once in `/hooks` |
-| VS Code Copilot | reads Claude's hook file, see below | see below | see below | MCP |
-| Cursor | no | no | no | MCP plus an always-applied rule asking the agent to call `meno_recall` |
+| Tool | Session start | Each prompt | After reading or editing a file | End of turn | Otherwise |
+| --- | --- | --- | --- | --- | --- |
+| Claude Code | hook | hook | hook | hook | MCP |
+| Codex | hook | hook | hook, edits only | hook | MCP. Hooks must be trusted once in `/hooks` |
+| VS Code Copilot | hook | its output is ignored | hook | hook | MCP |
+| Cursor | no | no | no | no | MCP plus an always-applied rule |
+
+The end-of-turn hook is about writing. When a prompt sounds like it settles something ("let's use", "not X", "from now
+on"), the agent gets one line about it. If the turn ends and nothing was saved, it is asked once, then left alone.
 
 Cursor has a `sessionStart` hook that accepts context, but its forum has several staff-confirmed reports that the
 context does not reach the model, and its prompt hook cannot add context at all. MENO does not claim it works.
 
-A memory is injected once per session, and again after compaction. With nothing relevant, hooks print nothing.
+A memory is injected once per session, and again after compaction. With nothing relevant to a prompt, nothing is
+injected. The session index is the exception: it lists up to 20 titles whatever the task turns out to be.
 
 ## Trust boundary
 
@@ -119,3 +126,47 @@ A memory is injected once per session, and again after compaction. With nothing 
 - Capture depends on the agent choosing to call `meno_remember`. MENO prompts for it and cannot force it.
 - A claim can become false with its quoted lines untouched. MENO detects changed evidence, not falsehood.
 - Uncommitted memories do not appear in other worktrees or on other machines.
+
+## Measured results
+
+Reproduce with `uv run python evals/run.py`. The corpus is 60 memories in three invented projects, written by one model.
+The 114 prompts were written by another that never saw the cues. Floors were tuned on "shop" (38 prompts); the
+other two projects (76 prompts, 32 of them irrelevant) were held out.
+
+| Held out | Direct | Paraphrase | Task | All | Irrelevant prompt returns nothing |
+| --- | --- | --- | --- | --- | --- |
+| Unasked, top 3 | 100% | 56% | 58% | 73% | 88% |
+| Asked, top 5 | 100% | 56% | 83% | 80% | 69% |
+| Asked, memories without cues | 100% | 25% | 58% | 61% | 75% |
+
+Cues more than double what is found for rephrased questions. A new memory that silently reverses an old one is caught 75%
+of the time (12 cases), at the price of a needless question for 8% of unrelated ones (12 cases).
+
+This is synthetic data, small, and written by models. It is good for comparing settings and catching regressions. It is
+not evidence of how MENO does on your project.
+
+**Vectors.** On the same data, each at the lowest floor that keeps at least 93% of irrelevant "shop" prompts quiet:
+
+| Approach | Found, held out | Quiet, held out |
+| --- | --- | --- |
+| Words and cues | 73% | 88% |
+| `potion-retrieval-32M` alone | 64% | 94% |
+| `bge-small-en-v1.5` alone | 48% | 100% |
+| Words and cues plus `bge-small-en-v1.5` | 73% | 91% |
+
+With no floor `bge-small` finds 98%, so its weakness is not finding things but knowing when to stay quiet, which is what
+this product needs. It would also add a model download and a runtime. The comparison was a one-off script and is not in
+the repository.
+
+**Speed.** On the Windows 11 machine it was built on, a hook takes about 0.15 s with 20 memories and 0.2 to 0.4 s with
+500, most of it starting Python. That is why there is no index and no daemon.
+
+## What the first build got wrong
+
+Watching a real Claude Code session changed the design:
+
+- **It saved nothing.** Told "let's keep the todos in SQLite, because…", Claude did the work and stored no memory.
+  Server instructions were not enough. The nudge on the prompt and the end-of-turn question exist because of this.
+- **It called the tool blind.** Claude Code hides MCP tools behind a search step, so the first call had no arguments.
+  `meno_recall` and `meno_remember` now ask to be loaded up front.
+- **It quoted a whole file as evidence**, which any edit would flag. Quotes are now limited to 12 lines.
