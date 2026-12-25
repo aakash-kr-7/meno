@@ -48,6 +48,10 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("id")
     c.add_argument("reason", nargs="+")
     cmd("mcp", "run the MCP server; coding agents start this themselves")
+    c = sub.add_parser(
+        "demo", help="watch the whole loop run in a throwaway folder", description="watch the whole loop"
+    )
+    c.add_argument("--keep", action="store_true", help="leave the folder behind")
     c = sub.add_parser("hook")  # called by agents, so it is left out of the help
     c.add_argument("client")
     c.add_argument("event", choices=["session", "prompt", "tool", "stop"])
@@ -219,6 +223,12 @@ def _retire(args) -> int:
     m = Project(args.project).retire(args.id, " ".join(args.reason))
     print(f"Retired [{m.id}] {m.title}")
     return 0
+
+
+def _demo(args) -> int:
+    from .demo import run
+
+    return run(args.keep)
 
 
 def _mcp(args) -> int:

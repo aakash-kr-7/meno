@@ -95,7 +95,7 @@ def on_session(p: Project, seen: Seen, data: dict) -> str:
         f"\n... and {len(live) - len(shown)} more. meno_recall searches all of them." if len(live) > len(shown) else ""
     )
     return (
-        f"MENO holds {len(live)} memor{'y' if len(live) == 1 else 'ies'} about this project. {render.NOTE}\n"
+        f"MENO holds {render.count(len(live))} about this project. {render.NOTE}\n"
         + "\n".join(render.line(p, m) for m in shown)
         + more
         + "\nCall meno_recall or meno_show for the reasons behind any of these."

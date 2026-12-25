@@ -115,6 +115,13 @@ def test_setup_works_without_git_and_refuses_the_home_folder(tmp_path):
     assert meno(home, "setup", "--for", "claude").returncode == 1 and not (home / ".mcp.json").exists()
 
 
+def test_the_demo_holds_and_cleans_up(tmp_path):
+    env = {**os.environ, "TMP": str(tmp_path), "TEMP": str(tmp_path), "TMPDIR": str(tmp_path)}
+    r = meno(tmp_path, "demo", env=env)
+    assert r.returncode == 0, r.stderr
+    assert "All 6 replies" in r.stdout and not list(tmp_path.glob("meno demo *"))
+
+
 # --- doctor ----------------------------------------------------------------
 
 

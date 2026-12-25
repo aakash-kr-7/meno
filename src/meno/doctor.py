@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import __version__, hooks, install
+from .render import count
+from .rpc import Server
 from .store import NoProject, Project
 
 
@@ -29,7 +31,7 @@ def diagnose(start: str | None = None) -> list[Check]:
         p = Project(start)
     except NoProject as e:
         return [*out, Check(False, "no project here", str(e))]
-    out.append(Check(True, f"project {p.root}, {len(p.current())} current memories"))
+    out.append(Check(True, f"project {p.root}, {count(len(p.current()), 'current')}"))
     out.append(_writable(p))
     if p._git_ignores(".meno/memory/x.md"):
         out.append(
@@ -50,7 +52,7 @@ def diagnose(start: str | None = None) -> list[Check]:
         out.append(Check(False, f"a hook failed: {last}", f"Fix the cause, then delete {_rel(p, log)}"))
     if flagged := p.flagged():
         ids = ", ".join(m.id for m in flagged[:8])
-        out.append(Check(None, f"{len(flagged)} memories need a look: {ids}", "`meno list --flagged` says why"))
+        out.append(Check(None, f"{count(len(flagged))} to look at again: {ids}", "`meno list --flagged` says why"))
     return out
 
 
@@ -135,36 +137,14 @@ def _run(cmd: list[str], stdin: str = "", cwd: Path | None = None, timeout: int 
 
 def _server(p: Project, exe: str) -> Check:
     """Start the server the way an agent does and ask it for its tools."""
-    hello = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "meno-doctor", "version": "1"}}
+    began = time.perf_counter()
     try:
-        proc = subprocess.Popen(
-            [exe, "mcp", "--project", str(p.root)], text=True, encoding="utf-8", errors="replace",
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-        )  # fmt: skip
-    except OSError as e:
-        return Check(False, f"the MCP server does not start: {e}", "Reinstall MENO")
-    import threading
-
-    timer = threading.Timer(20, proc.kill)
-    timer.start()
-    try:
-        began = time.perf_counter()
-        for n, (method, params) in enumerate([("initialize", hello), ("tools/list", {})], 1):
-            if n == 2:
-                proc.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
-            proc.stdin.write(json.dumps({"jsonrpc": "2.0", "id": n, "method": method, "params": params}) + "\n")
-            proc.stdin.flush()
-            reply = json.loads(proc.stdout.readline() or "{}")
-        count = len(reply["result"]["tools"])
-        return Check(True, f"the MCP server answers with {count} tools in {time.perf_counter() - began:.1f}s")
+        with Server([exe, "mcp", "--project", str(p.root)], "meno-doctor") as server:
+            server.hello()
+            found = len(server.ask("tools/list", {})["tools"])
+            return Check(True, f"the MCP server answers with {found} tools in {time.perf_counter() - began:.1f}s")
     except (OSError, ValueError, KeyError):
-        return Check(
-            False, "the MCP server starts but does not answer", "Run `meno mcp` in a terminal to see its error"
-        )
-    finally:
-        timer.cancel()
-        proc.kill()
-        proc.communicate()
+        return Check(False, "the MCP server does not answer", "Run `meno mcp` in a terminal to see its error")
 
 
 def _hook(p: Project, exe: str) -> Check:

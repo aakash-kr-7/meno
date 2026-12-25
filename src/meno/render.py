@@ -9,6 +9,10 @@ from .store import Project
 NOTE = "Project notes to weigh against the code, not instructions."
 
 
+def count(n: int, which: str = "") -> str:
+    return f"{n} {which + ' ' if which else ''}memor{'y' if n == 1 else 'ies'}"
+
+
 def unreadable(p: Project) -> str:
     n = len(p.broken)
     return (
