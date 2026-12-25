@@ -12,7 +12,8 @@ A clear and concise description of what the bug is.
 ## Version Info
 - **MENO Platform Version**: (e.g., v0.2.0)
 - **SDK Version**: (e.g., python-sdk-0.2.0)
-- **Deployment Mode**: (e.g., Docker Compose / Local)
+- **Coding agent and its version**:
+- **Output of `meno doctor`**:
 - **OS**: (e.g., Windows / macOS / Linux)
 
 ## Steps to Reproduce
@@ -28,4 +29,4 @@ A clear and concise description of what you expected to happen.
 A description of what actually happened, including status codes and error bodies.
 
 ## Logs & Screenshots
-If applicable, add terminal logs, container logs (via `docker compose logs`), or screenshots to help explain your problem.
+If applicable, add terminal logs, `.meno/local/hook-errors.log`, or screenshots to help explain your problem.
