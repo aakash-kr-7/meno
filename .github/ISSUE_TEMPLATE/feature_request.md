@@ -1,19 +1,10 @@
-<!--
-(a) What this file is: GitHub Feature Request Issue Template.
-(b) What it does: Guides developers and users to describe proposed new features, solutions, and alternatives.
-(c) How it fits into the MENO system: Standardizes feature ideas to ease review and architectural discussion.
--->
+---
+name: Something is missing
+about: A situation MENO does not handle
+---
 
-# Feature Request
+**The situation, with a real example if you have one**
 
-## Problem Description
-Is your feature request related to a problem? Please describe. (e.g. "I'm always frustrated when...")
+**What you do about it today**
 
-## Proposed Solution
-A clear and concise description of what you want to happen and how it should work in the MENO system.
-
-## Alternatives Considered
-A clear and concise description of any alternative solutions or features you've considered.
-
-## Additional Context
-Add any other context, mockup screenshots, or design thoughts about the feature request here.
+<!-- docs/DESIGN.md lists what was already rejected and why. If your idea is there, say what the reason misses. -->

@@ -1,0 +1,31 @@
+name: Release
+
+# Pushing a tag such as v0.4.0 publishes that version to PyPI as meno-memory.
+# PyPI has to know this workflow as a trusted publisher first, with the environment "pypi". No token is stored.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: The tag and the version have to agree
+        run: test "$GITHUB_REF_NAME" = "v$(uv run python -c 'import meno; print(meno.__version__)')"
+      - run: uv build
+      - name: The wheel has to work on its own
+        run: uvx --from dist/*.whl meno demo
+      - run: uv publish
