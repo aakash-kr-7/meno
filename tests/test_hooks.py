@@ -164,7 +164,14 @@ def test_retiring_a_memory_settles_it_too(p):
 
 
 @pytest.mark.parametrize(
-    "said", ["Postgres it is", "use Redis for this", "We're not using Redux anymore", "Use pnpm here, not npm"]
+    "said",
+    [
+        "Let's return errors as plain text, the mobile app is gone",
+        "Postgres it is",
+        "use Redis for this",
+        "We're not using Redux anymore",
+        "Use pnpm here, not npm",
+    ],
 )
 def test_plain_decisions_are_heard(said):
     assert hooks._SETTLES.search(said)
@@ -172,7 +179,13 @@ def test_plain_decisions_are_heard(said):
 
 @pytest.mark.parametrize(
     "said",
-    ["Rename the button to Save, not Submit", "why is the header blue instead of green?", "Never mind", "what is it"],
+    [
+        "let's look at the failing test",
+        "Rename the button to Save, not Submit",
+        "why is the header blue instead of green?",
+        "Never mind",
+        "what is it",
+    ],
 )
 def test_ordinary_remarks_are_not_decisions(said):
     assert not hooks._SETTLES.search(said)
