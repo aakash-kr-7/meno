@@ -83,6 +83,51 @@ def test_a_failure_is_silent_and_written_down(p, monkeypatch):
     assert "ZeroDivisionError" in hooks.log_file(p).read_text("utf-8")
 
 
+DECISION = "Let's keep the todos in SQLite and not in a JSON file, two terminals overwrote each other"
+
+
+def stop(p, client="claude", session="s1", **data):
+    out = hooks.run(client, "stop", json.dumps({"cwd": str(p.root), "session_id": session, **data}))
+    return json.loads(out) if out else {}
+
+
+def test_a_decision_that_was_not_saved_is_asked_about_exactly_once(p):
+    p.prepare()
+    assert "meno_remember" in fire(p, "prompt", prompt=DECISION)
+    assert "nothing was saved" in stop(p)["hookSpecificOutput"]["additionalContext"]
+    assert stop(p) == {}
+
+
+def test_a_saved_decision_is_not_asked_about(p):
+    p.prepare()
+    fire(p, "prompt", prompt=DECISION)
+    sqlite(p)
+    assert stop(p) == {}
+
+
+def test_ordinary_work_ends_without_a_question(p):
+    p.prepare()
+    fire(p, "prompt", prompt="run the tests and fix the import error")
+    assert stop(p) == {}
+
+
+def test_other_clients_get_their_own_way_of_being_asked(p):
+    p.prepare()
+    fire(p, "prompt", client="codex", prompt=DECISION)
+    assert stop(p, client="codex")["decision"] == "block"
+
+
+def test_a_project_without_meno_is_left_alone(p):
+    assert fire(p, "prompt", prompt=DECISION) == "" and not (p.root / ".meno").exists()
+
+
+def test_few_ordinary_prompts_sound_like_decisions():
+    from pathlib import Path
+
+    prompts = json.loads((Path(__file__).parents[1] / "evals" / "queries.json").read_text("utf-8"))["queries"]
+    assert sum(bool(hooks._SETTLES.search(q["prompt"])) for q in prompts) <= len(prompts) * 0.05
+
+
 def test_the_index_stays_small(p):
     for n in range(40):
         p.remember("fact", f"alpha{n} beta{n} " + "x" * 90, f"gamma{n}", separate_from=list(p.memories))

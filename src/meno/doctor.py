@@ -94,7 +94,7 @@ def _clients(p: Project) -> list[Check]:
         for t, why in wrong:
             out.append(Check(False, f"{c.name}: {t.path} {why}", f"Run `meno setup --for {key}`"))
         if not wrong:
-            out.append(Check(True, f"{c.name} is connected. Memory arrives unasked {c.unasked}"))
+            out.append(Check(True, f"{c.name} is connected. {c.unasked}"))
         if key == "claude" and (off := _claude_switched_off(p.root)):
             out.append(off)
     if not any(c.ok is not None for c in out):

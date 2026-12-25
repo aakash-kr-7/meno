@@ -299,7 +299,10 @@ class Project:
             if not 1 <= start <= end <= len(lines):
                 raise Refused(f"{rel} has {len(lines)} lines, so {spec!r} is out of range")
             if end - start >= MAX_QUOTE_LINES:
-                raise Refused(f"{spec!r} is too long. Point at the {MAX_QUOTE_LINES} lines or fewer that matter")
+                raise Refused(
+                    f"{spec!r} is too long, and any edit there would raise a false alarm. Point at the "
+                    f"{MAX_QUOTE_LINES} lines or fewer that would have to change if this stopped being true"
+                )
             quote = "\n".join(lines[start - 1 : end])
             if len(re.findall(r"\w", quote)) < 6:
                 raise Refused(f"{spec!r} holds almost no text, so it cannot identify anything. Include more lines")

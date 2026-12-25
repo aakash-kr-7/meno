@@ -187,10 +187,11 @@ CLIENTS = {
                 "SessionStart": _claude_hook("session"),
                 "UserPromptSubmit": _claude_hook("prompt"),
                 "PostToolUse": _claude_hook("tool", "Read|Edit|MultiEdit|Write|NotebookEdit"),
+                "Stop": _claude_hook("stop"),
             }),
         ],
         "Start `claude` here and approve the meno server when it asks. It asks once.",
-        "at session start, on each prompt, and after a file is read or edited",
+        "Memory arrives unasked at session start, on each prompt, and after a file is read or edited.",
     ),
     "codex": Client(
         "Codex", ("codex",), ".codex",
@@ -200,11 +201,12 @@ CLIENTS = {
                 "SessionStart": _codex_hook("session"),
                 "UserPromptSubmit": _codex_hook("prompt"),
                 "PostToolUse": _codex_hook("tool", "Edit|Write"),
+                "Stop": _codex_hook("stop"),
             }),
         ],
-        "Start `codex` here, trust the project, then run /hooks and trust the three meno hooks. "
+        "Start `codex` here, trust the project, then run /hooks and trust the four meno hooks. "
         "Codex skips them until you do.",
-        "at session start, on each prompt, and after an edit, once you trust the hooks",
+        "Once you trust the hooks, memory arrives unasked at session start, on each prompt, and after an edit.",
     ),
     "vscode": Client(
         "VS Code Copilot", ("code",), ".vscode",
@@ -212,16 +214,17 @@ CLIENTS = {
             _server(".vscode/mcp.json", "servers", _WORKSPACE),
             _own_file(".github/hooks/meno.json", json.dumps({"version": 1, "hooks": {
                 "sessionStart": _copilot_hook("session"), "postToolUse": _copilot_hook("tool"),
+                "userPromptSubmitted": _copilot_hook("prompt"), "agentStop": _copilot_hook("stop"),
             }}, indent=2) + "\n"),
         ],
         "Open the folder in VS Code and start the meno server from .vscode/mcp.json when asked.",
-        "at session start and after a file is read or edited. Copilot drops what prompt hooks return",
+        "Memory arrives unasked at session start and after a file is read or edited. Copilot ignores prompt hooks.",
     ),
     "cursor": Client(
         "Cursor", ("cursor",), ".cursor",
         [_server(".cursor/mcp.json", "mcpServers", _WORKSPACE), _own_file(".cursor/rules/meno.mdc", RULE)],
         "Open the folder in Cursor and switch the meno server on under Settings, MCP.",
-        "never. A rule asks the agent to look memory up, and it may not",
+        "Memory does not arrive unasked. A rule tells the agent to look it up, and it may forget to.",
     ),
 }  # fmt: skip
 

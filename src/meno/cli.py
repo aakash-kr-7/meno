@@ -50,7 +50,7 @@ def _parser() -> argparse.ArgumentParser:
     cmd("mcp", "run the MCP server; coding agents start this themselves")
     c = sub.add_parser("hook")  # called by agents, so it is left out of the help
     c.add_argument("client")
-    c.add_argument("event", choices=["session", "prompt", "tool"])
+    c.add_argument("event", choices=["session", "prompt", "tool", "stop"])
     return ap
 
 
@@ -118,7 +118,7 @@ def _setup(args) -> int:
             failed |= line.startswith("FAILED")
             print("  " + line.replace("\n", "\n  "))
         print(f"  Next: {c.after}")
-        print(f"  Memory arrives unasked {c.unasked}.")
+        print(f"  {c.unasked}")
     print("\nMemories are files in .meno/memory. Commit them, and the files above, to share them with your team.")
     print("`meno doctor` checks that everything works. `meno uninstall` undoes this.")
     return int(failed)
