@@ -266,11 +266,20 @@ class Hit:
         return self.score < UNASKED
 
 
-def words(text: str) -> list[str]:
-    """Lowercase words, with camelCase and snake_case split and stop words dropped."""
-    text = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", text)
-    text = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", text)
-    return [w for w in re.findall(r"[^\W_]+", text.lower()) if len(w) > 1 and w not in _STOP]
+def words(text: str, split: bool = True) -> list[str]:
+    """Lowercase words without stop words. `parseHTTPUrl` gives itself and its parts.
+
+    The whole word stays, because SQLite, GitHub and GraphQL are written both ways.
+    """
+    out = []
+    for raw in re.findall(r"[^\W_]+", text):
+        parts = (
+            re.sub(r"([a-z0-9])([A-Z])|([A-Z])([A-Z][a-z])", r"\1\3 \2\4", raw).lower().split()
+            if split
+            else [raw.lower()]
+        )
+        out += [raw.lower(), *parts] if len(parts) > 1 else parts
+    return [w for w in out if len(w) > 1 and w not in _STOP]
 
 
 @lru_cache(maxsize=20000)
@@ -355,6 +364,6 @@ class Index:
     def _vector(self, m: Memory) -> dict[str, float]:
         tf: Counter[str] = Counter()
         for text, w in ((m.title, 3.0), (" ".join(m.cues), 1.0), (m.body, 1.0)):
-            for word in words(text):
+            for word in words(text, split=False):  # a name is one thing here, not three
                 tf[stem(word)] += w
         return {t: (1 + math.log(n)) * self.weight(t) for t, n in tf.items()}
