@@ -25,6 +25,12 @@ def test_nothing_relevant_returns_nothing(p):
         assert titles(p, q) == []
 
 
+def test_names_match_however_they_are_capitalised(p):
+    p.remember("decision", "Expose GraphQL through parseHTTPUrl", "One endpoint.")
+    for q in ("graphql endpoint", "GRAPHQL endpoint", "parse url endpoint", "parseHTTPUrl"):
+        assert titles(p, q), q
+
+
 def test_a_newer_decision_takes_over_and_old_words_lead_to_it(p):
     old = p.remember("decision", "Use Postgres for storage", "Needs concurrent writers.", cues=["which database"])[0]
     new = p.remember("decision", "Use SQLite for storage", "One file is enough.", replaces=[old.id])[0]
