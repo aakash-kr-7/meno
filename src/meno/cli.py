@@ -54,6 +54,9 @@ def _parser() -> argparse.ArgumentParser:
         "demo", help="watch the whole loop run in a throwaway folder", description="watch the whole loop"
     )
     c.add_argument("--keep", action="store_true", help="leave the folder behind")
+    c = cmd("view", "open a page that shows every memory and why it ranks where it does")
+    c.add_argument("query", nargs="*", help="a question to start with")
+    c.add_argument("--no-open", action="store_true", help="write the page and print where it is")
     return ap
 
 
@@ -247,6 +250,19 @@ def _demo(args) -> int:
     from .demo import run
 
     return run(args.keep)
+
+
+def _view(args) -> int:
+    from .store import Project
+    from .view import write
+
+    file = write(Project(args.project), " ".join(args.query))
+    print(file)
+    if not args.no_open:
+        import webbrowser
+
+        webbrowser.open(file.as_uri())
+    return 0
 
 
 def _mcp(args) -> int:

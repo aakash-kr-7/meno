@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-/*NONCE*/'">
+<title>MENO</title>
+<style>
+/*CSS*/
+main { max-width: 62rem; margin: 0 auto; padding: clamp(1.25rem, 4vw, 3rem) clamp(1rem, 4vw, 2rem) 5rem; }
+header { display: grid; gap: 0.5rem; margin-bottom: 2rem; }
+h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.ask { display: grid; gap: 0.4rem; margin-bottom: 1.25rem; }
+.ask label { font-weight: 600; }
+.ask input { font-size: 1.125rem; padding: 0.75rem 0.9rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+.tabs button { font-weight: 500; }
+.tabs button[aria-pressed="true"] { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.key { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; font-size: 0.875rem; margin: 0 0 0.75rem; }
+.key span::before { content: ""; display: inline-block; height: 0.9em; border-left: 2px dotted var(--ink); margin-right: 0.5rem; vertical-align: -0.1em; }
+.key .strong::before { border-left-style: solid; }
+section > h2 { font-size: 1.05rem; margin: 2.25rem 0 0.25rem; }
+ol { list-style: none; margin: 0.6rem 0 0; padding: 0; border-top: 1px solid var(--line); }
+li { border-bottom: 1px solid var(--line); padding: 1rem 0; display: grid; gap: 0.6rem; }
+details { display: block; }
+summary { cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 1rem; align-items: baseline; list-style: none; border-radius: 6px; }
+summary::-webkit-details-marker { display: none; }
+summary strong { font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; }
+summary:hover strong { text-decoration: underline; text-underline-offset: 0.2em; }
+.meta { grid-column: 1 / -1; color: var(--soft); font-size: 0.9rem; }
+.state { font-size: 0.9rem; font-weight: 600; white-space: nowrap; color: var(--soft); }
+.state.ok { color: var(--ok); }
+.state.bad { color: var(--warn); }
+.more { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 0.9rem 0 0.4rem; max-width: 46rem; }
+.more > p { white-space: pre-line; overflow-wrap: anywhere; }
+.more h3 { font-size: 0.9rem; margin-bottom: 0.3rem; }
+pre { margin: 0.3rem 0 0; padding: 0.7rem 0.85rem; background: var(--sunk); border-radius: 8px; overflow-x: auto; tab-size: 4; }
+.gone { color: var(--warn); }
+.chain { display: grid; gap: 0.35rem; padding: 0; margin: 0; }
+.chain button { all: unset; cursor: pointer; color: var(--one); text-decoration: underline; text-underline-offset: 0.2em; }
+.chain button:focus-visible { outline: 2px solid var(--one); outline-offset: 2px; border-radius: 3px; }
+.empty { padding: 1.25rem 0; border-top: 1px solid var(--line); }
+@media (max-width: 34rem) { summary { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="name"></h1>
+    <p class="soft" id="counts"></p>
+    <div id="broken"></div>
+  </header>
+  <div class="ask">
+    <label for="q">Ask what an agent would ask</label>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="which database do we use">
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div class="key soft" id="key" hidden>
+    <span id="asked"></span><span class="strong" id="unasked"></span>
+  </div>
+  <div id="out" aria-live="polite"></div>
+</main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script nonce="/*NONCE*/">
+/*JS*/
+const data = JSON.parse(document.getElementById("data").textContent);
+const rank = menoRank(data.settings);
+const $ = (id) => document.getElementById(id);
+const all = data.memories;
+const current = all.filter((m) => m.state === "current");
+const flagged = current.filter((m) => m.warnings.length);
+const past = all.filter((m) => m.state !== "current");
+const { byId, newer } = rank.lineage(all);
+const open = new Set();
+let tab = "current";
+
+const STATE = {
+  ok: ["Still matches", "ok"], check: ["Check first", "bad"], none: ["No evidence", ""],
+  replaced: ["Replaced", ""], retired: ["Retired", ""],
+};
+function stateOf(m) {
+  if (m.state !== "current") return STATE[m.state];
+  if (m.warnings.length) return m.warnings[0].startsWith("CONTESTED") ? ["Contested", "bad"] : STATE.check;
+  return m.evidence.length ? STATE.ok : STATE.none;
+}
+const EVIDENCE = { ok: "still there", changed: "these lines are gone", missing: "the file is gone", unchecked: "not checked, because this no longer holds" };
+
+function age(iso) {
+  const days = Math.floor((Date.parse(data.made) - Date.parse(iso)) / 864e5);
+  return days < 1 ? "today" : days === 1 ? "yesterday" : days < 60 ? `${days} days ago` : days < 730 ? `${Math.round(days / 30.4)} months ago` : `${Math.floor(days / 365)} years ago`;
+}
+function jump(id) {
+  const m = byId.get(id);
+  if (!m) return el("span", { class: "soft" }, `[${id}], which is not in this project`);
+  return el("button", { type: "button", onclick: () => {
+    open.add(id); $("q").value = ""; tab = m.state === "current" ? "current" : "past"; draw();
+    const row = document.getElementById(`m-${id}`); row.scrollIntoView({ block: "center" }); row.querySelector("summary").focus();
+  } }, m.title);
+}
+function row(m, hit, scale) {
+  const [label, tone] = stateOf(m);
+  const after = newer.get(m.id) || [];
+  const more = el("div", { class: "more" },
+    m.warnings.map((w) => el("p", { class: "warn" }, w)),
+    el("p", {}, m.body),
+    m.retired && el("p", {}, `Retired ${m.retired}`),
+    (m.replaces.length > 0 || after.length > 0) && el("div", {}, el("h3", {}, "History"), el("div", { class: "chain" },
+      after.map((id) => el("div", {}, "Replaced by ", jump(id))), m.replaces.map((id) => el("div", {}, "Replaced ", jump(id))))),
+    m.evidence.map((e) => el("div", {},
+      el("h3", {}, el("code", {}, e.line ? `${e.path}:${e.line}` : e.path), `, ${EVIDENCE[e.state]}`),
+      e.quote != null ? el("pre", { tabindex: "0" }, el("code", { class: e.state === "changed" || e.state === "missing" ? "gone" : "" }, e.quote)) : el("p", { class: "soft" }, "The whole file, by fingerprint. Any edit flags it."))),
+    m.cues.length > 0 && el("div", {}, el("h3", {}, "Cues it was saved with"), el("p", { class: "soft" }, m.cues.join("; "))),
+    el("p", { class: "soft" }, el("code", {}, m.file)));
+  const box = el("details", { open: open.has(m.id), ontoggle: (e) => (e.target.open ? open.add(m.id) : open.delete(m.id)) },
+    el("summary", {}, el("strong", {}, m.title), el("span", { class: `state ${tone}` }, label),
+      el("span", { class: "meta" }, `${m.kind}, noted ${age(m.created)}${m.by ? ` by ${m.by}` : ""}${m.confirmed ? `, confirmed ${age(m.confirmed)}` : ""} `, el("span", { class: "id" }, m.id))),
+    more);
+  return el("li", { id: `m-${m.id}`, class: hit && hit.out ? "missed" : "" }, box, hit && ruler(hit, data.settings, scale));
+}
+function draw() {
+  const query = $("q").value.trim();
+  $("tabs").hidden = !!query;
+  $("key").hidden = !query;
+  $("tabs").replaceChildren(...[["current", "Current", current], ["flagged", "Need a check", flagged], ["past", "Replaced or retired", past]].map(
+    ([key, name, list]) => el("button", { type: "button", "aria-pressed": String(tab === key), onclick: () => { tab = key; draw(); } }, `${name} ${list.length}`)));
+  if (!query) {
+    const list = { current: [...flagged, ...current.filter((m) => !flagged.includes(m))], flagged, past }[tab];
+    const none = { current: "No memories yet. Your agents save them as decisions are made, or use meno remember.", flagged: "Nothing needs a check.", past: "Nothing has been replaced or retired." }[tab];
+    $("out").replaceChildren(list.length ? el("ol", {}, list.map((m) => row(m))) : el("p", { class: "empty" }, none));
+    return;
+  }
+  const { hits, missed, bar } = rank.recall(all, query);
+  const scale = rulerScale([...hits, ...missed], { ...data.settings, unasked: Math.max(data.settings.unasked, bar) });
+  const parts = [];
+  parts.push(el("section", {}, hits.length
+    ? [el("h2", {}, "An agent that asks this gets"), el("ol", {}, hits.map((h) => row(h.memory, h, scale)))]
+    : el("p", { class: "empty" }, el("strong", {}, "Nothing relevant is recorded."), " That is what an agent would be told.")));
+  if (missed.length) parts.push(el("section", {}, el("h2", {}, "Shares a word, and is left out"),
+    el("p", { class: "soft" }, `Under the floor, past the first five, or far weaker than the best match.`),
+    el("ol", {}, missed.slice(0, 8).map((h) => row(h.memory, { ...h, out: true }, scale)))));
+  $("out").replaceChildren(...parts);
+}
+
+document.title = `${data.project} in MENO`;
+$("name").textContent = `What MENO knows about ${data.project}`;
+$("counts").textContent = `Checked against the code ${new Date(data.made).toLocaleString()}. Run meno view again to check it anew.`;
+$("asked").textContent = `Floor when an agent asks, ${data.settings.asked}`;
+$("unasked").textContent = `Floor to speak up unasked, ${data.settings.unasked}`;
+$("broken").replaceChildren(...data.unreadable.map((b) => el("p", { class: "warn" }, `${b.file} cannot be read: it ${b.why}`)));
+$("q").value = data.query;
+$("q").addEventListener("input", draw);
+draw();
+</script>
+</body>
+</html>

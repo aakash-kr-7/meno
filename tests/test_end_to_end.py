@@ -143,6 +143,12 @@ def test_the_demo_holds_and_cleans_up(tmp_path):
     assert "All 6 replies" in r.stdout and not list(tmp_path.glob("meno demo *"))
 
 
+def test_view_writes_a_page_and_says_where(root, p):
+    sqlite(p)
+    r = meno(root, "view", "--no-open", "which", "database")
+    assert r.returncode == 0 and "Use SQLite for storage" in Path(r.stdout.strip()).read_text("utf-8")
+
+
 # --- doctor ----------------------------------------------------------------
 
 
