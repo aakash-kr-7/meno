@@ -1,0 +1,1186 @@
+{
+ "queries": [
+  {
+   "project": "shop",
+   "prompt": "should price fields on the new GiftCard model be DecimalField?",
+   "relevant": [
+    "shop-03"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "shop",
+   "prompt": "how are we handling duplicate stripe webhooks again",
+   "relevant": [
+    "shop-02"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "shop",
+   "prompt": "celery task throws Order.DoesNotExist right after checkout, why",
+   "relevant": [
+    "shop-04"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "shop",
+   "prompt": "can I call stripe.Refund.create from the admin action?",
+   "relevant": [
+    "shop-15"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "shop",
+   "prompt": "I need to add an index on the orders table, whats the migration pattern",
+   "relevant": [
+    "shop-08"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "shop",
+   "prompt": "we're still on Redis as the celery broker right? need to set up a new queue",
+   "relevant": [
+    "shop-17"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "shop",
+   "prompt": "wire up the PaymentIntent confirmation with Stripe.js on the checkout page",
+   "relevant": [
+    "shop-18"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "shop",
+   "prompt": "how do presigned S3 uploads for product images work here",
+   "relevant": [
+    "shop-10"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "shop",
+   "prompt": "is it safe to just get rid of an old field on the customer table in one release?",
+   "relevant": [
+    "shop-09"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "shop",
+   "prompt": "two people bought the last item at the same moment, how do we stop that",
+   "relevant": [
+    "shop-07"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "shop",
+   "prompt": "the nightly csv dump blows up halfway with some cursor error",
+   "relevant": [
+    "shop-16"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "shop",
+   "prompt": "a customer got their money back twice last week, what's the guard against it",
+   "relevant": [
+    "shop-15"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "shop",
+   "prompt": "where should the schema changes get applied during rollout, at container boot?",
+   "relevant": [
+    "shop-12"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "shop",
+   "prompt": "shoppers mispelling items get zero results, how does the lookup work",
+   "relevant": [
+    "shop-19"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "shop",
+   "prompt": "can someone guess the link to another persons bill and download it?",
+   "relevant": [
+    "shop-11"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "shop",
+   "prompt": "how do we figure out VAT / tax on an order total",
+   "relevant": [
+    "shop-20"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "shop",
+   "prompt": "Add a `send_shipping_notification` job that fires when an order is marked shipped inside the same transaction.",
+   "relevant": [
+    "shop-04"
+   ],
+   "style": "task"
+  },
+  {
+   "project": "shop",
+   "prompt": "add a loyalty_credit balance to the Customer model, migration included",
+   "relevant": [
+    "shop-03"
+   ],
+   "style": "task"
+  },
+  {
+   "project": "shop",
+   "prompt": "Implement a reminder email that goes out 3 days after delivery asking for a review.",
+   "relevant": [
+    "shop-06"
+   ],
+   "style": "task"
+  },
+  {
+   "project": "shop",
+   "prompt": "add a required `locale` parameter to the reindex_product task",
+   "relevant": [
+    "shop-13"
+   ],
+   "style": "task"
+  },
+  {
+   "project": "shop",
+   "prompt": "let customers download a PDF packing slip from their order page",
+   "relevant": [
+    "shop-11"
+   ],
+   "style": "task"
+  },
+  {
+   "project": "shop",
+   "prompt": "Build the handler for checkout.session.completed so it creates the shipment record",
+   "relevant": [
+    "shop-02",
+    "shop-18"
+   ],
+   "style": "task"
+  },
+  {
+   "project": "shop",
+   "prompt": "fix the typo in the README",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "shop",
+   "prompt": "rename `qty` to `quantity` in cart/utils.py",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "shop",
+   "prompt": "run the tests",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "shop",
+   "prompt": "can you write a docstring for get_order_summary? just describe args and return value, nothing fancy",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "shop",
+   "prompt": "explain what this list comprehension in views.py is doing",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "shop",
+   "prompt": "The order history template shows dates as 2024-03-01, I'd rather have March 1, 2024. Change the filter. Don't touch anything else.",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "shop",
+   "prompt": "add a __str__ method to the Category model",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "shop",
+   "prompt": "center the Pay button on mobile",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "shop",
+   "prompt": "why does mypy complain about Optional here",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "shop",
+   "prompt": "set up a django-debug-toolbar config for local dev only",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "shop",
+   "prompt": "sort the imports in the payments app",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "shop",
+   "prompt": "Customers want to save a wishlist. Sketch the model relationships for me, no prices or stock involved, just user to product.",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "shop",
+   "prompt": "add pagination to the reviews list endpoint",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "shop",
+   "prompt": "the email footer still says 2023, update the copyright year in the base email template",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "shop",
+   "prompt": "What's the difference between select_related and prefetch_related? I keep mixing them up.",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "shop",
+   "prompt": "add rate limiting to the login view so people can't brute force passwords",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "mobile",
+   "prompt": "why does our sync push before it pulls in WatermelonDB?",
+   "relevant": [
+    "mob-01"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "mobile",
+   "prompt": "how do we resolve sync conflicts, is it still last write wins?",
+   "relevant": [
+    "mob-18"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "mobile",
+   "prompt": "deleted workout reappears after pull, do we have tombstones",
+   "relevant": [
+    "mob-04"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "mobile",
+   "prompt": "when should I call requestPermission for push",
+   "relevant": [
+    "mob-19"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "mobile",
+   "prompt": "adding a screen - do I register it in the React Navigation stack?",
+   "relevant": [
+    "mob-20"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "mobile",
+   "prompt": "notifee reminders not showing on my Pixel, android 13",
+   "relevant": [
+    "mob-08"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "mobile",
+   "prompt": "FCM token handling after reinstall?",
+   "relevant": [
+    "mob-06"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "mobile",
+   "prompt": "can this fix go out via EAS Update or do we need a store build",
+   "relevant": [
+    "mob-16"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "mobile",
+   "prompt": "users on two devices lose reps they logged, how are clashing changes reconciled",
+   "relevant": [
+    "mob-18"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "mobile",
+   "prompt": "who should assign the primary key when someone adds a set with no signal?",
+   "relevant": [
+    "mob-03"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "mobile",
+   "prompt": "tapping a shared link when the app isnt running just lands on home screen",
+   "relevant": [
+    "mob-10"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "mobile",
+   "prompt": "apple watch owners see roughly double their real step count",
+   "relevant": [
+    "mob-12"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "mobile",
+   "prompt": "the GPS trail cuts off once the phone's been in a pocket for a while",
+   "relevant": [
+    "mob-17"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "mobile",
+   "prompt": "can we tell whether the person refused to let us read their heart data?",
+   "relevant": [
+    "mob-11"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "mobile",
+   "prompt": "reviewers bounced our build becuase people can't remove their profile from inside the app",
+   "relevant": [
+    "mob-14"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "mobile",
+   "prompt": "marketing wants a checkout link to our website for the subscription, ok?",
+   "relevant": [
+    "mob-15"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "mobile",
+   "prompt": "Add a 'Rest day' reminder that pings the user at 9am on days with no planned workout.",
+   "relevant": [
+    "mob-07"
+   ],
+   "style": "task"
+  },
+  {
+   "project": "mobile",
+   "prompt": "log the current workout payload to Sentry when saving fails so we can debug it",
+   "relevant": [
+    "mob-13"
+   ],
+   "style": "task"
+  },
+  {
+   "project": "mobile",
+   "prompt": "build a paywall screen for the premium plan",
+   "relevant": [
+    "mob-15"
+   ],
+   "style": "task"
+  },
+  {
+   "project": "mobile",
+   "prompt": "add an Exercise History screen reachable from the profile tab",
+   "relevant": [
+    "mob-20"
+   ],
+   "style": "task"
+  },
+  {
+   "project": "mobile",
+   "prompt": "Create a `PersonalRecord` table that users can add to offline and that syncs like everything else.",
+   "relevant": [
+    "mob-03",
+    "mob-01"
+   ],
+   "style": "task"
+  },
+  {
+   "project": "mobile",
+   "prompt": "show a swipe-to-delete on individual sets",
+   "relevant": [
+    "mob-04"
+   ],
+   "style": "task"
+  },
+  {
+   "project": "mobile",
+   "prompt": "fix this lint warning",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "mobile",
+   "prompt": "rename WorkoutCard to SessionCard everywhere",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "mobile",
+   "prompt": "run jest and tell me what fails",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "mobile",
+   "prompt": "add a JSDoc comment to formatDuration",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "mobile",
+   "prompt": "what does this useMemo dependency array actually do here",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "mobile",
+   "prompt": "The dark mode colours on the stats chart are hard to read. Bump the contrast on the axis labels. Keep the palette otherwise.",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "mobile",
+   "prompt": "convert this class component to hooks",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "mobile",
+   "prompt": "the rest timer should show mm:ss instead of raw seconds",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "mobile",
+   "prompt": "why is Metro complaining it can't resolve this module",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "mobile",
+   "prompt": "add haptic feedback when someone taps the plus button on reps",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "mobile",
+   "prompt": "Write a function that converts kg to lbs, round to the nearest 0.5",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "mobile",
+   "prompt": "typo on the onboarding screen: 'Lets get strated'",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "mobile",
+   "prompt": "FlatList of exercises stutters when scrolling, memoize the row component",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "mobile",
+   "prompt": "bump the version of react-native-reanimated and check nothing breaks",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "mobile",
+   "prompt": "Can you help me choose an icon set? We want something with decent gym equipment glyphs. No licensing headaches please.",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "mobile",
+   "prompt": "add a skeleton loader to the profile header",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "infra",
+   "prompt": "what's the config precedence between flags, PLAT_ env vars and config.yaml",
+   "relevant": [
+    "inf-01"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "infra",
+   "prompt": "how should I log from a new subcommand, stdout ok?",
+   "relevant": [
+    "inf-02"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "infra",
+   "prompt": "does our terraform backend still need the DynamoDB tf-locks table?",
+   "relevant": [
+    "inf-18"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "infra",
+   "prompt": "assume role step fails in the workflow, something with OIDC?",
+   "relevant": [
+    "inf-06"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "infra",
+   "prompt": "should plat login use the device code flow",
+   "relevant": [
+    "inf-19"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "infra",
+   "prompt": "do we set CPU limits on pods",
+   "relevant": [
+    "inf-11"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "infra",
+   "prompt": "pushing a semver tag publishes to homebrew straight away, correct?",
+   "relevant": [
+    "inf-20"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "infra",
+   "prompt": "how do I refresh the golden files after changing CLI output",
+   "relevant": [
+    "inf-15"
+   ],
+   "style": "direct"
+  },
+  {
+   "project": "infra",
+   "prompt": "someone's script chokes parsing our tool's output because of extra chatter",
+   "relevant": [
+    "inf-02"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "infra",
+   "prompt": "all pods bounced together when the database hiccuped for half a minute",
+   "relevant": [
+    "inf-12"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "infra",
+   "prompt": "terraform wants to tear down a bunch of network gear just because I deleted one list entry",
+   "relevant": [
+    "inf-09"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "infra",
+   "prompt": "could two people run apply at once and corrupt things? what stops it",
+   "relevant": [
+    "inf-18"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "infra",
+   "prompt": "how do applications get their passwords inside the cluster",
+   "relevant": [
+    "inf-16"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "infra",
+   "prompt": "kubectl delete ns is stuck in Terminating forever",
+   "relevant": [
+    "inf-17"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "infra",
+   "prompt": "the release notes came out blank, any idea",
+   "relevant": [
+    "inf-14"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "infra",
+   "prompt": "credentials showed up in the build output when verbose mode was on",
+   "relevant": [
+    "inf-04"
+   ],
+   "style": "paraphrase"
+  },
+  {
+   "project": "infra",
+   "prompt": "Add a GitHub Actions workflow that pushes the docs site to an S3 bucket.",
+   "relevant": [
+    "inf-06"
+   ],
+   "style": "task"
+  },
+  {
+   "project": "infra",
+   "prompt": "write the k8s deployment manifest for the new webhook-receiver service, p99 matters",
+   "relevant": [
+    "inf-11",
+    "inf-12"
+   ],
+   "style": "task"
+  },
+  {
+   "project": "infra",
+   "prompt": "create terraform for a new redis cache in staging",
+   "relevant": [
+    "inf-07"
+   ],
+   "style": "task"
+  },
+  {
+   "project": "infra",
+   "prompt": "Add a `plat debug` flag that prints every outgoing HTTP request.",
+   "relevant": [
+    "inf-04"
+   ],
+   "style": "task"
+  },
+  {
+   "project": "infra",
+   "prompt": "add a `plat nodes list` subcommand with a table output and tests for it",
+   "relevant": [
+    "inf-15",
+    "inf-02"
+   ],
+   "style": "task"
+  },
+  {
+   "project": "infra",
+   "prompt": "wire up apply-on-merge for the dns component",
+   "relevant": [
+    "inf-10"
+   ],
+   "style": "task"
+  },
+  {
+   "project": "infra",
+   "prompt": "fix the typo in the help text",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "infra",
+   "prompt": "rename cfgPath to configPath",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "infra",
+   "prompt": "go test the printer package",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "infra",
+   "prompt": "add a godoc comment to NewClient",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "infra",
+   "prompt": "explain this select statement with the two channels, I don't get why there's a default case",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "infra",
+   "prompt": "Refactor parseDuration so it returns an error instead of panicking. Update the two callers.",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "infra",
+   "prompt": "why is golangci-lint yelling about an unchecked error here",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "infra",
+   "prompt": "add a --limit flag to plat cluster list",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "infra",
+   "prompt": "sort the table output by name instead of creation date",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "infra",
+   "prompt": "can you shorten this Dockerfile's apt-get layer",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "infra",
+   "prompt": "Write me a regex that matches valid k8s resource names.",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "infra",
+   "prompt": "I want a progress spinner while waiting on the API. Only when running interactively, pick whatever library is small.",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "infra",
+   "prompt": "bump go to the latest patch version in go.mod",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "infra",
+   "prompt": "set up a HorizontalPodAutoscaler for the worker, min 2 max 10, scale on queue depth",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "infra",
+   "prompt": "what tags should we put on AWS resources for cost allocation?",
+   "relevant": [],
+   "style": "none"
+  },
+  {
+   "project": "infra",
+   "prompt": "add an example section to the cobra command's Long description",
+   "relevant": [],
+   "style": "none"
+  }
+ ],
+ "conflicts": [
+  {
+   "project": "shop",
+   "new": {
+    "kind": "convention",
+    "title": "Keep prices as DecimalField with 4 places",
+    "body": "New pricing models declare amounts as DecimalField(max_digits=12, decimal_places=4) with a currency code, so per-unit wholesale prices below one cent can be represented. Conversion happens only when building the Stripe request."
+   },
+   "same_subject_as": [
+    "shop-03"
+   ]
+  },
+  {
+   "project": "shop",
+   "new": {
+    "kind": "decision",
+    "title": "Hold stock with a conditional UPDATE on available quantity",
+    "body": "Checkout runs UPDATE inventory SET available = available - n WHERE available >= n and checks the row count. No explicit row locks are taken, which keeps flash sale latency flat."
+   },
+   "same_subject_as": [
+    "shop-07"
+   ]
+  },
+  {
+   "project": "shop",
+   "new": {
+    "kind": "decision",
+    "title": "Product image uploads go through the API for processing",
+    "body": "The admin posts the file to Django, which strips EXIF, resizes with Pillow and writes to S3. Uploads are capped at 10MB."
+   },
+   "same_subject_as": [
+    "shop-10"
+   ]
+  },
+  {
+   "project": "shop",
+   "new": {
+    "kind": "fact",
+    "title": "Web entrypoint applies migrations under an advisory lock",
+    "body": "Each pod runs manage.py migrate on boot after taking pg_advisory_lock, so only one applies changes while the rest wait. The pipeline goes straight to rolling deployments."
+   },
+   "same_subject_as": [
+    "shop-12"
+   ]
+  },
+  {
+   "project": "shop",
+   "new": {
+    "kind": "decision",
+    "title": "Embed the Stripe Payment Element in our own checkout page",
+    "body": "The checkout template mounts the Payment Element and confirms in the browser, so buyers stay on our domain and the upsell panel remains visible. Fulfilment listens for payment_intent.succeeded."
+   },
+   "same_subject_as": [
+    "shop-18"
+   ]
+  },
+  {
+   "project": "shop",
+   "new": {
+    "kind": "decision",
+    "title": "Query the catalogue through OpenSearch",
+    "body": "Search requests hit a managed OpenSearch domain with a synonym analyzer for merchandising. Indexing is fed by the existing product save tasks."
+   },
+   "same_subject_as": [
+    "shop-19"
+   ]
+  },
+  {
+   "project": "shop",
+   "new": {
+    "kind": "gotcha",
+    "title": "Stripe webhook signature check needs the raw request body",
+    "body": "Parsing request.data before construct_event changed the bytes and every signature failed. The view reads request.body and is csrf_exempt."
+   },
+   "same_subject_as": []
+  },
+  {
+   "project": "shop",
+   "new": {
+    "kind": "convention",
+    "title": "Round percentage discounts half up once per order line",
+    "body": "Discounts are computed on the line total, not per unit, so the displayed sum matches what is charged."
+   },
+   "same_subject_as": []
+  },
+  {
+   "project": "shop",
+   "new": {
+    "kind": "gotcha",
+    "title": "Cache product pages with a key that includes currency",
+    "body": "A buyer saw EUR prices after a USD visitor warmed the cache. The fragment key now contains the active currency and language."
+   },
+   "same_subject_as": []
+  },
+  {
+   "project": "shop",
+   "new": {
+    "kind": "decision",
+    "title": "Route email tasks to their own Celery queue",
+    "body": "A marketing blast delayed order confirmations by 20 minutes. Transactional and bulk mail now use separate queues with separate workers."
+   },
+   "same_subject_as": []
+  },
+  {
+   "project": "shop",
+   "new": {
+    "kind": "convention",
+    "title": "Add foreign key constraints as NOT VALID then validate",
+    "body": "On large tables the constraint is created NOT VALID in one migration and validated in a following one to avoid a long lock."
+   },
+   "same_subject_as": []
+  },
+  {
+   "project": "shop",
+   "new": {
+    "kind": "gotcha",
+    "title": "Product image keys must include a content hash",
+    "body": "CloudFront kept serving the old photo after a replacement under the same key. Uploaded objects are now named by hash and cached for a year."
+   },
+   "same_subject_as": []
+  },
+  {
+   "project": "mobile",
+   "new": {
+    "kind": "decision",
+    "title": "Screens read from a TanStack Query cache backed by the API",
+    "body": "Workout screens fetch from the server and keep an optimistic cache persisted to MMKV for offline viewing. Mutations are queued and replayed when connectivity returns."
+   },
+   "same_subject_as": [
+    "mob-01"
+   ]
+  },
+  {
+   "project": "mobile",
+   "new": {
+    "kind": "decision",
+    "title": "Send workout reminders from a server scheduler through FCM",
+    "body": "A worker computes each user's next reminder from their stored timezone and plan and pushes it, so plan edits made on the web take effect immediately."
+   },
+   "same_subject_as": [
+    "mob-07"
+   ]
+  },
+  {
+   "project": "mobile",
+   "new": {
+    "kind": "fact",
+    "title": "runtimeVersion follows the app version string",
+    "body": "expo config sets the appVersion policy for updates, and a release manager bumps it whenever native modules change. OTA updates target all binaries with the same version."
+   },
+   "same_subject_as": [
+    "mob-16"
+   ]
+  },
+  {
+   "project": "mobile",
+   "new": {
+    "kind": "decision",
+    "title": "Workout sets sync as an append-only operation log",
+    "body": "Devices upload ordered operations and the server replays them to build the current rows, which keeps every edit from phone and tablet."
+   },
+   "same_subject_as": [
+    "mob-18"
+   ]
+  },
+  {
+   "project": "mobile",
+   "new": {
+    "kind": "decision",
+    "title": "Show the notification explainer at the end of onboarding",
+    "body": "The pre-prompt screen appears as the last onboarding step, followed by the system dialog, so reminders are set up before the first session."
+   },
+   "same_subject_as": [
+    "mob-19"
+   ]
+  },
+  {
+   "project": "mobile",
+   "new": {
+    "kind": "convention",
+    "title": "US builds link out to Stripe for annual premium",
+    "body": "The paywall on US storefronts shows an external purchase button alongside the store option, with entitlements granted by the Stripe webhook."
+   },
+   "same_subject_as": [
+    "mob-15"
+   ]
+  },
+  {
+   "project": "mobile",
+   "new": {
+    "kind": "gotcha",
+    "title": "WatermelonDB schema bumps need a migration entry",
+    "body": "Raising the schema version without a migrations step wiped local data on upgrade, including unsynced sets."
+   },
+   "same_subject_as": []
+  },
+  {
+   "project": "mobile",
+   "new": {
+    "kind": "convention",
+    "title": "Back off sync retries with jitter",
+    "body": "Failed syncs retry at 2, 8 and 30 seconds with random jitter and then wait for the next foreground event."
+   },
+   "same_subject_as": []
+  },
+  {
+   "project": "mobile",
+   "new": {
+    "kind": "gotcha",
+    "title": "Tapping a reminder must open the planned workout",
+    "body": "notifee press events fire in a separate background handler, which has to be registered in the entry file before the app component."
+   },
+   "same_subject_as": []
+  },
+  {
+   "project": "mobile",
+   "new": {
+    "kind": "decision",
+    "title": "Write finished workouts to HealthKit and Health Connect",
+    "body": "Completed sessions are exported with the record id as external identifier so a re-export does not create duplicates."
+   },
+   "same_subject_as": []
+  },
+  {
+   "project": "mobile",
+   "new": {
+    "kind": "convention",
+    "title": "Keep the screen awake during an active workout",
+    "body": "expo-keep-awake is activated when the workout screen mounts and released on finish or discard."
+   },
+   "same_subject_as": []
+  },
+  {
+   "project": "mobile",
+   "new": {
+    "kind": "gotcha",
+    "title": "Sign in with Apple returns the name only on first authorisation",
+    "body": "The full name is saved to the profile immediately on first sign in because later logins return null."
+   },
+   "same_subject_as": []
+  },
+  {
+   "project": "infra",
+   "new": {
+    "kind": "convention",
+    "title": "Always log in logfmt text, JSON only on request",
+    "body": "The slog text handler is the default everywhere, including CI, because people read job logs directly. --log-format=json opts in for ingestion."
+   },
+   "same_subject_as": [
+    "inf-03"
+   ]
+  },
+  {
+   "project": "infra",
+   "new": {
+    "kind": "convention",
+    "title": "Use one Terraform state per environment",
+    "body": "Each environment has a single root module and state file so cross-component references are plain resource attributes and not remote state lookups."
+   },
+   "same_subject_as": [
+    "inf-07"
+   ]
+  },
+  {
+   "project": "infra",
+   "new": {
+    "kind": "convention",
+    "title": "Merge job runs plan and apply together on main",
+    "body": "After merge the workflow plans against the current state and applies it in the same job, which avoids stale plan failures when several PRs land close together."
+   },
+   "same_subject_as": [
+    "inf-10"
+   ]
+  },
+  {
+   "project": "infra",
+   "new": {
+    "kind": "gotcha",
+    "title": "Every container gets a CPU limit of twice its request",
+    "body": "A batch job starved neighbours on a shared node, so manifests now declare limits.cpu and a LimitRange enforces it."
+   },
+   "same_subject_as": [
+    "inf-11"
+   ]
+  },
+  {
+   "project": "infra",
+   "new": {
+    "kind": "fact",
+    "title": "Service secrets are mounted by the Secrets Store CSI driver",
+    "body": "Pods read values from AWS Secrets Manager as files through a SecretProviderClass, so nothing is materialised as a Kubernetes Secret object."
+   },
+   "same_subject_as": [
+    "inf-16"
+   ]
+  },
+  {
+   "project": "infra",
+   "new": {
+    "kind": "decision",
+    "title": "plat login prints a verification code to enter on any device",
+    "body": "Login shows a URL and short code and polls the identity provider until approved, so jump hosts need no port forwarding."
+   },
+   "same_subject_as": [
+    "inf-19"
+   ]
+  },
+  {
+   "project": "infra",
+   "new": {
+    "kind": "convention",
+    "title": "Exit code 2 for usage errors and 1 for runtime failures",
+    "body": "Scripts need to distinguish a bad invocation from a failed API call, so cobra argument errors are mapped to exit status 2."
+   },
+   "same_subject_as": []
+  },
+  {
+   "project": "infra",
+   "new": {
+    "kind": "gotcha",
+    "title": "Refresh tokens rotate so concurrent plat processes must lock the keychain entry",
+    "body": "Two parallel commands both refreshed and one got invalid_grant. A file lock now guards the refresh."
+   },
+   "same_subject_as": []
+  },
+  {
+   "project": "infra",
+   "new": {
+    "kind": "decision",
+    "title": "Pin Terraform providers with a committed lock file",
+    "body": "The .terraform.lock.hcl file is committed with hashes for linux and darwin, and upgrades go through their own PR."
+   },
+   "same_subject_as": []
+  },
+  {
+   "project": "infra",
+   "new": {
+    "kind": "gotcha",
+    "title": "PodDisruptionBudget with minAvailable equal to replicas blocks node drains",
+    "body": "A cluster upgrade stalled for an hour. Budgets are now written with maxUnavailable 1."
+   },
+   "same_subject_as": []
+  },
+  {
+   "project": "infra",
+   "new": {
+    "kind": "convention",
+    "title": "Run a nightly terraform plan to detect drift",
+    "body": "A scheduled workflow plans every component read-only and opens an issue when the plan is not empty."
+   },
+   "same_subject_as": []
+  },
+  {
+   "project": "infra",
+   "new": {
+    "kind": "gotcha",
+    "title": "Homebrew formula test must not call the network",
+    "body": "The tap audit failed because plat version checked for updates. The update check is skipped for the version command."
+   },
+   "same_subject_as": []
+  }
+ ]
+}

@@ -186,15 +186,12 @@ decision = sdk.store(
     user_id="you",
     content="We chose pgvector because it runs inside Postgres, avoiding a separate vector DB.",
     type=KnowledgeType.DECISION,
-    context_ids=[ctx.id]
+    context_ids=[ctx.id],
 )
 
 # Retrieve semantically
 results = sdk.retrieve(
-    user_id="you",
-    query="why are we using postgres for vector search?",
-    context_id=ctx.id,
-    expand_relationships=True
+    user_id="you", query="why are we using postgres for vector search?", context_id=ctx.id, expand_relationships=True
 )
 print(results[0].content)
 ```

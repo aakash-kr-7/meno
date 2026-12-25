@@ -1,69 +1,64 @@
+"""Every test gets its own project in a temporary folder. Nothing outside it is read or written."""
+
+import subprocess
+
 import pytest
-import asyncio
-from typing import AsyncGenerator
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
-from sqlalchemy import delete
-from sqlalchemy.pool import NullPool
-from httpx import AsyncClient, ASGITransport
 
-from core.config import settings
-from apps.api.main import app
-from db.session import engine as app_engine
-from db.models import KnowledgeObject, KnowledgeRelationship, KnowledgeContext, KnowledgeInContext, BehavioralProfile
+from meno.store import Project
 
-@pytest.fixture(scope="session")
-def event_loop():
-    try:
-        loop = asyncio.get_running_loop()
-    except RuntimeError:
-        loop = asyncio.new_event_loop()
-    yield loop
-    loop.close()
+DB = """\
+import sqlite3
 
-@pytest.fixture(scope="session")
-def test_engine():
-    # Use NullPool to ensure connections are not cached and reused across different event loops
-    return create_async_engine(settings.DATABASE_URL, poolclass=NullPool)
 
-@pytest.fixture
-async def cleanup(test_engine):
-    yield
-    # Cleanup database tables in correct dependency order after the test runs
-    async_session = async_sessionmaker(
-        bind=test_engine,
-        expire_on_commit=False,
-        class_=AsyncSession
-    )
-    async with async_session() as session:
-        await session.execute(delete(KnowledgeInContext))
-        await session.execute(delete(KnowledgeRelationship))
-        await session.execute(delete(KnowledgeContext))
-        await session.execute(delete(KnowledgeObject))
-        await session.execute(delete(BehavioralProfile))
-        await session.commit()
-    
-    # Dispose of both engines to clear connection pools between tests
-    await app_engine.dispose()
-    await test_engine.dispose()
+def connect(path):
+    db = sqlite3.connect(path)
+    db.execute("PRAGMA journal_mode=WAL")
+    return db
+
+
+def close(db):
+    db.close()
+"""
+
+
+@pytest.fixture(autouse=True)
+def alone(monkeypatch, tmp_path_factory):
+    home = tmp_path_factory.mktemp("home")
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(home))
+    monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(home / "gitconfig"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+
 
 @pytest.fixture
-async def db_session(test_engine, cleanup) -> AsyncGenerator[AsyncSession, None]:
-    async_session = async_sessionmaker(
-        bind=test_engine,
-        expire_on_commit=False,
-        class_=AsyncSession
-    )
-    async with async_session() as session:
-        yield session
+def root(tmp_path):
+    """A git project whose path has a space in it."""
+    root = tmp_path / "my project"
+    (root / "src").mkdir(parents=True)
+    (root / "src" / "db.py").write_text(DB, "utf-8")
+    (root / ".gitignore").write_text(".env\n", "utf-8")
+    git(root, "init", "-q", "-b", "main")
+    git(root, "config", "user.email", "test@example.com")
+    git(root, "config", "user.name", "test")
+    return root
+
 
 @pytest.fixture
-async def client(cleanup) -> AsyncGenerator[AsyncClient, None]:
-    # No dependency overrides needed! Both client and test connect to the same DB.
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
-        yield ac
+def p(root):
+    return Project(root)
 
-@pytest.fixture(scope="session", autouse=True)
-def warmup_embeddings():
-    from core.embeddings import embedding_service
-    _ = embedding_service.embed("warmup")
 
+def git(root, *args):
+    subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+
+
+def sqlite(p, **more):
+    """The memory most tests start from."""
+    args = {
+        "cues": ["which database do we use", "where is data stored"],
+        "evidence": ["src/db.py:4-7"],
+        "by": "test",
+        **more,
+    }
+    return p.remember("decision", "Use SQLite for storage", "One file, no server. Postgres was too much.", **args)[0]
