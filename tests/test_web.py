@@ -100,3 +100,11 @@ def test_the_page_holds_every_memory_and_lets_none_run_as_code(p):
     assert "CHECK FIRST" in by_id[old.id]["warnings"][0] and by_id[old.id]["evidence"][0]["state"] == "changed"
     assert evil in {m["body"] for m in data["memories"]}
     assert "http://" not in html and "https://" not in html.replace(json.dumps(evil), "")
+
+
+def test_the_playground_uses_this_version_of_the_ranking():
+    sys.path.insert(0, str(REPO / "scripts"))
+    from build_site import build
+
+    for name, text in build().items():
+        assert (REPO / "site" / name).read_text("utf-8") == text, f"run scripts/build_site.py, {name} is out of date"

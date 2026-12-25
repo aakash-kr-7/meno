@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 634 836" width="634" height="836" role="img" aria-label="A terminal running meno demo. The README describes the six steps in text.">
+<style>
+text{font:14px ui-monospace,"Cascadia Mono",Consolas,Menlo,"DejaVu Sans Mono",monospace;fill:#151922;white-space:pre;animation:show .01s both}
+.c1{fill:#151922}.c2{fill:#525b6e}.c36{fill:#0a56e0}.c33{fill:#7d4a00}.c1{font-weight:700}
+@keyframes show{from{opacity:.22}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){text{animation:none}}
+</style>
+<rect x=".5" y=".5" width="633" height="835" rx="10" fill="#fafbfe" stroke="#d5dbe8"/>
+<text class="c36" x="22.0" y="34" textLength="92.7" style="animation-delay:0.55s">$ meno demo</text>
+<text class="c2" x="22.0" y="76" textLength="556.4" style="animation-delay:1.03s">Two real MENO servers, one throwaway folder. The replies are live.</text>
+<text class="c1" x="22.0" y="118" textLength="556.4" style="animation-delay:1.58s">1. One agent makes a decision and saves it with the code behind it</text>
+<text class="c36" x="47.3" y="139" textLength="480.5" style="animation-delay:1.93s">&gt; meno_remember &quot;Keep todos in SQLite&quot; src/storage.py:5-6</text>
+<text class="c" x="47.3" y="160" textLength="50.6" style="animation-delay:2.33s">Saved.</text>
+<text class="c" x="47.3" y="181" textLength="328.8" style="animation-delay:2.41s">[yc8gvs] decision: Keep todos in SQLite</text>
+<text class="c" x="47.3" y="202" textLength="354.1" style="animation-delay:2.49s">Evidence: src/storage.py:5 (still matches)</text>
+<text class="c1" x="22.0" y="244" textLength="573.2" style="animation-delay:3.04s">2. Another agent, in another process, is about to change the storage</text>
+<text class="c36" x="47.3" y="265" textLength="455.2" style="animation-delay:3.39s">&gt; meno_recall &quot;can two processes write todos at once?&quot;</text>
+<text class="c" x="47.3" y="286" textLength="328.8" style="animation-delay:3.79s">[yc8gvs] decision: Keep todos in SQLite</text>
+<text class="c" x="47.3" y="307" textLength="480.5" style="animation-delay:3.87s">Two processes write at once, and a JSON file lost writes.</text>
+<text class="c" x="47.3" y="328" textLength="446.8" style="animation-delay:3.95s">Matched on: todos, two, processes, write (score 17.6)</text>
+<text class="c1" x="22.0" y="370" textLength="379.3" style="animation-delay:4.50s">3. It asks about something nobody has decided</text>
+<text class="c36" x="47.3" y="391" textLength="328.8" style="animation-delay:4.85s">&gt; meno_recall &quot;centre the login button&quot;</text>
+<text class="c" x="47.3" y="412" textLength="244.5" style="animation-delay:5.25s">Nothing relevant is recorded.</text>
+<text class="c1" x="22.0" y="454" textLength="438.4" style="animation-delay:5.80s">4. The code moves to Postgres. The edit hook notices</text>
+<text class="c33" x="47.3" y="475" textLength="539.5" style="animation-delay:5.88s">CHECK FIRST: the lines it rests on are gone from src/storage.py.</text>
+<text class="c" x="47.3" y="496" textLength="337.2" style="animation-delay:5.96s">Look at the code before relying on this.</text>
+<text class="c1" x="22.0" y="538" textLength="463.6" style="animation-delay:6.51s">5. A decision that contradicts the old one is held back</text>
+<text class="c36" x="47.3" y="559" textLength="337.2" style="animation-delay:6.86s">&gt; meno_remember &quot;Keep todos in Postgres&quot;</text>
+<text class="c33" x="47.3" y="580" textLength="429.9" style="animation-delay:7.26s">NOT SAVED YET. This looks like the same subject as:</text>
+<text class="c" x="47.3" y="601" textLength="328.8" style="animation-delay:7.34s">[yc8gvs] decision: Keep todos in SQLite</text>
+<text class="c36" x="47.3" y="622" textLength="472.1" style="animation-delay:7.69s">&gt; meno_remember &quot;Keep todos in Postgres&quot; replaces yc8gvs</text>
+<text class="c" x="47.3" y="643" textLength="50.6" style="animation-delay:8.09s">Saved.</text>
+<text class="c1" x="22.0" y="685" textLength="539.5" style="animation-delay:8.64s">6. The first agent asks in the old words and gets the new answer</text>
+<text class="c36" x="47.3" y="706" textLength="227.6" style="animation-delay:8.99s">&gt; meno_recall &quot;why sqlite?&quot;</text>
+<text class="c" x="47.3" y="727" textLength="345.6" style="animation-delay:9.39s">[jwb4t5] decision: Keep todos in Postgres</text>
+<text class="c" x="47.3" y="748" textLength="564.8" style="animation-delay:9.47s">Todos are shared between two laptops, which a local file cannot do.</text>
+<text class="c2" x="22.0" y="790" textLength="556.4" style="animation-delay:9.55s">All 6 replies were as they should be, in 1.6s. The folder is gone.</text>
+<text class="c2" x="22.0" y="811" textLength="345.6" style="animation-delay:9.63s">Next: `meno setup` in a project of yours.</text>
+</svg>

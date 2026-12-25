@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MENO: project memory that checks itself against the code</title>
+<meta name="description" content="Save a decision in one coding agent, ask about it in another, then change the code it rests on and see what happens.">
+<link rel="icon" href="mark.png">
+<link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="play.css">
+</head>
+<body>
+<header class="top">
+  <picture>
+    <source srcset="logo-dark.png" media="(prefers-color-scheme: dark)">
+    <img src="logo-light.png" alt="MENO" width="900" height="208">
+  </picture>
+  <nav>
+    <a href="https://github.com/aakash-kr-7/meno">Source</a>
+    <a href="https://github.com/aakash-kr-7/meno/blob/main/docs/DESIGN.md">Design notes</a>
+  </nav>
+</header>
+
+<main>
+  <div class="intro">
+    <h1>Watch a project’s memory notice that it is out of date.</h1>
+    <p>MENO keeps a project’s decisions as files in the repository, and each can quote the lines of code it rests on. When those lines go, the memory says so. Save a decision below, ask about it, then change the code.</p>
+  </div>
+
+  <div class="bench">
+    <section class="pane one" aria-labelledby="h-save">
+      <h2 id="h-save">One agent decides</h2>
+      <form id="composer">
+        <label>What was decided <input id="title" maxlength="120" required></label>
+        <label>Why, and what was rejected <textarea id="why" rows="3" maxlength="2000" required></textarea></label>
+        <p class="rests" id="rests"></p>
+        <button class="go" type="submit">Save it</button>
+      </form>
+      <div id="verdict" aria-live="polite"></div>
+    </section>
+
+    <section class="pane two" aria-labelledby="h-ask">
+      <h2 id="h-ask">Another agent asks</h2>
+      <label>Its question <input id="q" type="search" autocomplete="off" spellcheck="false"></label>
+      <div class="tries" id="tries"></div>
+      <div id="answer" aria-live="polite"></div>
+    </section>
+
+    <section class="pane code" aria-labelledby="h-code">
+      <h2 id="h-code"><code>src/storage.py</code></h2>
+      <p class="soft">Edit it. The marked lines are what a memory quotes.</p>
+      <div class="editor">
+        <div class="gutter" id="gutter" aria-hidden="true"></div>
+        <textarea id="code" spellcheck="false" wrap="off" aria-label="Contents of src/storage.py"></textarea>
+      </div>
+      <div class="row">
+        <button type="button" id="move">Move the code to Postgres</button>
+        <button type="button" id="back">Put it back</button>
+      </div>
+    </section>
+
+    <section class="pane files" aria-labelledby="h-files">
+      <h2 id="h-files"><code>.meno/memory</code></h2>
+      <div id="graph"></div>
+    </section>
+
+    <section class="clock" aria-labelledby="h-clock">
+      <h2 id="h-clock"><label for="time">Let time pass</label></h2>
+      <input id="time" type="range" min="0" max="1095" value="0" step="1">
+      <p id="when" aria-live="off"></p>
+    </section>
+  </div>
+  <p class="row"><button type="button" id="reset">Start over</button></p>
+
+  <section class="notes">
+    <h2>What is real here</h2>
+    <p>The ranking, the evidence check and the same-subject check run in this page. They are a JavaScript copy of the Python that ships, and a test runs both on all 114 prompts of the evaluation and fails if one answer differs. The two agents are stand-ins: there is no model behind them, and you do the typing. Nothing you enter leaves the page.</p>
+
+    <h2>What it does not do</h2>
+    <p>It notices that code changed, not that a claim became false. An agent can still forget to save something, though MENO asks once when a prompt sounds like a decision. Search is by words. In a test with invented data, an agent that asked found the right memory for all 16 direct questions and 9 of 16 rephrased ones, and 22 of 32 irrelevant questions correctly returned nothing.</p>
+
+    <h2>Run it on your own project</h2>
+    <p>You need <a href="https://docs.astral.sh/uv/">uv</a> and Python 3.11 or newer.</p>
+    <pre tabindex="0"><code>uv tool install git+https://github.com/aakash-kr-7/meno
+meno demo</code></pre>
+    <p><code>meno demo</code> plays this page’s story with real server processes in a throwaway folder. Then run <code>meno setup</code> in a project.</p>
+  </section>
+</main>
+<script src="engine.js"></script>
+<script src="play.js"></script>
+</body>
+</html>
