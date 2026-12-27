@@ -224,7 +224,7 @@ cues = ["which database does storage use", "sync todos between machines"]
 [[evidence]]
 path = "src/storage.py"
 quote = '''
-def _connect():
+def connect():
     return psycopg.connect(os.environ["DATABASE_URL"])'''
 +++
 # Store todos in Postgres
@@ -259,14 +259,15 @@ can already be wrong.
 This was a big part of it for me. A memory tool that puts everything into every chat is just my pile of notes again.
 
 So an agent gets a list of titles when it starts, never more than 20, and after that only the notes that match what it's
-doing. It gets each one once, unless the code under it breaks. If nothing matches, it gets nothing.
+doing. It gets each one once, unless the code under it breaks. If nothing matches, it gets no
+notes, only a short reminder to save when you seem to have decided something.
 
 I measured it in characters, on the three sample projects in [`evals/`](evals/) and then on all of them thrown together:
 
 | | Reading every note | MENO, at the start | MENO, per prompt on average |
 | --- | --: | --: | --: |
-| 17 notes | 6,100 to 6,600 | about 1,450 | 200 to 280 |
-| 51 notes | 18,900 | 1,740 | 250 |
+| 17 notes | 6,100 to 6,600 | about 1,450 | 310 to 400 |
+| 51 notes | 18,900 | 1,740 | 370 |
 
 The catch is that its tools and instructions take about 4,700 characters by themselves. So with 17 notes you're not saving
 anything, you could just read them all. It starts to make sense when the pile grows, because the pile keeps growing and the
