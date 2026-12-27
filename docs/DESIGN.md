@@ -199,14 +199,15 @@ this product needs. It would also add a model download and a runtime. The compar
 the repository.
 
 **What it puts in the context.** Measured in characters with `uv run python evals/context.py`. "Every note" is each current
-memory printed in full, which is what reading the whole pile would cost.
+memory printed in full, which is what reading the whole pile would cost. "Per prompt" is everything the prompt hook adds:
+the notes, the text around them and the reminder to save.
 
 | Project | Notes | Every note | At session start | Per prompt, on average | Prompts that got nothing |
 | --- | --- | --- | --- | --- | --- |
-| shop | 17 | 6,601 | 1,469 | 203 | 21 of 38 |
-| mobile | 17 | 6,242 | 1,436 | 277 | 18 of 38 |
-| infra | 17 | 6,082 | 1,468 | 250 | 18 of 38 |
-| all three together | 51 | 18,925 | 1,737 | 246 | 56 of 114 |
+| shop | 17 | 6,601 | 1,469 | 312 | 20 of 38 |
+| mobile | 17 | 6,242 | 1,436 | 400 | 18 of 38 |
+| infra | 17 | 6,082 | 1,468 | 373 | 18 of 38 |
+| all three together | 51 | 18,925 | 1,737 | 366 | 55 of 114 |
 
 The tools and server instructions add about 4,700 characters whatever the size of the project, so with 17 notes MENO costs
 about as much as reading all of them. The start stops growing at 20 titles and the pile does not. Each prompt is counted

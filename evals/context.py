@@ -11,10 +11,11 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 
 from run import Fixed, load
 
-from meno import hooks, render, search
+from meno import hooks, render
 from meno.rpc import Server
 from meno.server import INSTRUCTIONS
 
@@ -23,9 +24,13 @@ class Fresh:
     """A session that has been told nothing yet."""
 
     exists = False
+    owed = None
 
     def reset(self) -> None:
         pass
+
+    def news(self, p, m) -> bool:
+        return True
 
 
 def fixed_cost() -> int:
@@ -42,9 +47,9 @@ def main() -> None:
     for name, items in projects.items():
         p = Fixed(items)
         p.broken = {}
+        p.dir = Path("no-memory-folder")  # the save reminder looks here, and a fixed project has no files
         prompts = [q["prompt"] for q in asked["queries"] if name in ("all three", q["project"])]
-        found = [p.recall(q, 3, search.UNASKED) for q in prompts]
-        sent = [len(render.hits(p, f)) if f else 0 for f in found]
+        sent = [len(hooks.on_prompt(p, Fresh(), {"prompt": q})) for q in prompts]
         every = sum(len(render.full(p, m)) for m in p.current())
         start = len(hooks.on_session(p, Fresh(), {}))
         quiet = f"{sent.count(0)} of {len(sent)}"
