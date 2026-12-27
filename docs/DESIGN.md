@@ -198,6 +198,20 @@ With no floor `bge-small` finds 98%, so its weakness is not finding things but k
 this product needs. It would also add a model download and a runtime. The comparison was a one-off script and is not in
 the repository.
 
+**What it puts in the context.** Measured in characters with `uv run python evals/context.py`. "Every note" is each current
+memory printed in full, which is what reading the whole pile would cost.
+
+| Project | Notes | Every note | At session start | Per prompt, on average | Prompts that got nothing |
+| --- | --- | --- | --- | --- | --- |
+| shop | 17 | 6,601 | 1,469 | 203 | 21 of 38 |
+| mobile | 17 | 6,242 | 1,436 | 277 | 18 of 38 |
+| infra | 17 | 6,082 | 1,468 | 250 | 18 of 38 |
+| all three together | 51 | 18,925 | 1,737 | 246 | 56 of 114 |
+
+The tools and server instructions add 5,081 characters whatever the size of the project, so with 17 notes MENO costs about
+as much as reading all of them. The start stops growing at 20 titles and the pile does not. Each prompt is counted as if it
+opened a session, although a memory is sent once per session, so the averages are upper bounds.
+
 **Speed.** On the Windows 11 machine it was built on, a hook takes about 0.15 s with 20 memories and 0.2 to 0.4 s with
 500, most of it starting Python. That is why there is no index and no daemon.
 

@@ -37,10 +37,11 @@ goes to `.meno/local/hook-errors.log`, where `meno doctor` finds it.
 
 **Dependencies.** `mcp` is the only one at run time. Another needs a reason in the design notes.
 
-**Pictures.** The terminal recording, logos and playground copies are made by scripts:
+**Pictures.** The moving picture on top of the README, the terminal recording, logos and playground copies are made by scripts:
 
 ```sh
 uv run python scripts/record_demo.py
+uv run --with fonttools --with brotli --with pillow --with scikit-image python scripts/draw_hero.py
 uv run python scripts/build_site.py
 uv run --with pillow --with numpy --with scipy python scripts/make_logo.py
 ```
