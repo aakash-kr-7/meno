@@ -1,4 +1,4 @@
-"""Run `meno demo` and turn what it printed into the animated terminal in the README.
+"""Run `meno demo` and turn what it printed into the animated terminal in the README, wide and for phones.
 
     uv run python scripts/record_demo.py
 
@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
 
 ASSETS = Path(__file__).parents[1] / "assets"
@@ -19,6 +20,7 @@ THEMES = {
     "dark": {"back": "#0e121a", "edge": "#2c3444", "ink": "#dfe3ec", "1": "#ffffff", "2": "#a5aec0", "36": "#63adff", "33": "#f5c46a"},
 }  # fmt: skip
 SIZE, LEADING, PAD = 14, 21, 22
+PHONE = 46  # characters in a line on a phone, where the wide one would be too small to read
 CHAR = 8.43  # width of one character at this size; textLength holds every font to it
 
 
@@ -35,6 +37,16 @@ def record() -> list[tuple[str, str]]:
         out.append((re.sub(r"\x1b\[\d+m", "", raw), code))
         if raw.endswith("\x1b[0m") or not code:
             code = ""
+    return out
+
+
+def wrapped(lines: list[tuple[str, str]], room: int) -> list[tuple[str, str]]:
+    """Long lines broken to fit, with what runs over pushed in a little further."""
+    out = []
+    for text, code in lines:
+        indent = " " * (len(text) - len(text.lstrip()))
+        parts = textwrap.wrap(text, room, subsequent_indent=indent + "  ", break_on_hyphens=False)
+        out += [(part, code) for part in parts or [""]]
     return out
 
 
@@ -91,5 +103,6 @@ text{{font:{SIZE}px ui-monospace,"Cascadia Mono",Consolas,Menlo,"DejaVu Sans Mon
 if __name__ == "__main__":
     lines = record()
     for name, theme in THEMES.items():
-        (ASSETS / f"demo-{name}.svg").write_text(draw(lines, theme), "utf-8", newline="\n")
-        print(f"assets/demo-{name}.svg")
+        for suffix, said in (("", lines), ("-phone", wrapped(lines, PHONE))):
+            (ASSETS / f"demo-{name}{suffix}.svg").write_text(draw(said, theme), "utf-8", newline="\n")
+            print(f"assets/demo-{name}{suffix}.svg")
