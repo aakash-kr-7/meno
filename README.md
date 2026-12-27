@@ -268,7 +268,7 @@ I measured it in characters, on the three sample projects in [`evals/`](evals/) 
 | 17 notes | 6,100 to 6,600 | about 1,450 | 200 to 280 |
 | 51 notes | 18,900 | 1,740 | 250 |
 
-The catch is that its tools and instructions take about 5,100 characters by themselves. So with 17 notes you're not saving
+The catch is that its tools and instructions take about 4,700 characters by themselves. So with 17 notes you're not saving
 anything, you could just read them all. It starts to make sense when the pile grows, because the pile keeps growing and the
 start doesn't. `uv run python evals/context.py` prints these numbers.
 
